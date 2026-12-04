@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.data/
+.vault/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.local
+coverage/

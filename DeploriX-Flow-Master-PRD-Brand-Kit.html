@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeploriX Flow – Master PRD & Brand Kit v1.1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --lav:#BBB2F7; --lav-tint:#E6E2FC; --org:#FFA95C; --pink:#FF7FC6;
+  --ink:#0E0E12; --canvas:#F1F1F5; --surface:#FFFFFF; --muted:#6B6B7B; --line:#E4E4EC;
+  --ok-bg:#D3F6E0; --ok-fg:#1E7A47; --warn-bg:#FFE6D0; --warn-fg:#B4501A;
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.65 var(--font);
+  background-image:radial-gradient(#cfcfda 1.2px,transparent 1.2px);background-size:28px 28px}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1280px;margin:0 auto}
+nav.toc{position:sticky;top:0;height:100vh;overflow:auto;padding:24px 18px;background:var(--surface);border-right:1px solid var(--line);font-size:13px}
+nav.toc .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;margin-bottom:18px}
+nav.toc a{display:block;color:var(--muted);text-decoration:none;padding:4px 8px;border-radius:8px}
+nav.toc a:hover{background:var(--lav-tint);color:var(--ink)}
+nav.toc .grp{margin:14px 8px 4px;font-weight:600;color:var(--ink)}
+main{padding:40px 36px 80px;min-width:0}
+.hero{background:var(--lav);border-radius:24px;padding:36px;margin-bottom:28px}
+.hero .tag{display:inline-block;background:var(--surface);border-radius:999px;padding:3px 12px;font:500 12px var(--mono)}
+.hero h1{font-size:38px;line-height:1.15;margin:14px 0 8px;letter-spacing:-.02em}
+.hero p{margin:0;max-width:62ch}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:22px}
+.meta div{background:rgba(255,255,255,.55);border-radius:14px;padding:10px 14px;font-size:13px}
+.meta b{display:block;font:500 13px var(--mono)}
+section{background:var(--surface);border-radius:20px;padding:30px 32px;margin-bottom:22px;border:1px solid var(--line)}
+h2{font-size:24px;margin:0 0 6px;letter-spacing:-.01em}
+h3{font-size:17px;margin:26px 0 8px}
+h4{font-size:14px;margin:18px 0 4px;color:var(--muted);font-weight:600}
+p{margin:8px 0}
+ul{margin:6px 0 10px;padding-left:20px}
+li{margin:2px 0}
+.f{margin:4px 0 12px;color:#2b2b36}
+.cols{columns:2;column-gap:36px}
+.cols li{break-inside:avoid}
+.new{display:inline-block;background:var(--pink);color:var(--ink);font:600 11px var(--font);padding:1px 8px;border-radius:999px;vertical-align:middle;margin-left:6px}
+.chg{display:inline-block;background:var(--org);font:600 11px var(--font);padding:1px 8px;border-radius:999px;vertical-align:middle;margin-left:6px}
+.note{background:var(--lav-tint);border-radius:14px;padding:14px 18px;margin:14px 0}
+.note.warn{background:var(--warn-bg)}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin:10px 0;display:block;overflow-x:auto}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);white-space:nowrap}
+code,.mono{font-family:var(--mono);font-size:12.5px}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0}
+.sw{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--surface)}
+.sw i{display:block;height:74px}
+.sw div{padding:8px 12px;font-size:12.5px}
+.sw b{display:block;font-size:13px}
+.sw span{font-family:var(--mono);color:var(--muted)}
+.pill{display:inline-block;border-radius:999px;padding:2px 12px;font:500 12px var(--font)}
+.ok{background:var(--ok-bg);color:var(--ok-fg)}.warn{background:var(--warn-bg);color:var(--warn-fg)}.lv{background:var(--lav-tint);color:#4a3fb0}
+.btn{display:inline-block;border-radius:999px;padding:8px 18px;font:600 13px var(--font);margin-right:8px}
+.btn.dark{background:var(--ink);color:#fff}.btn.light{background:var(--surface);border:1px solid var(--line)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}
+.kpi{border-radius:18px;padding:16px;min-height:96px}
+.kpi small{font:500 12px var(--mono)}
+.timer{font:500 22px var(--mono)}
+.type-sample{border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin:10px 0}
+pre{background:var(--ink);color:#EDEBFF;border-radius:14px;padding:16px 18px;overflow:auto;font:12.5px/1.6 var(--mono)}
+.do,.dont{border-radius:14px;padding:12px 16px}
+.do{background:var(--ok-bg)}.dont{background:var(--warn-bg)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}nav.toc{position:static;height:auto}.cols{columns:1}.cards,.two{grid-template-columns:1fr}main{padding:20px 14px}section{padding:22px 18px}}
+@media print{nav.toc{display:none}.layout{display:block}body{background:#fff}section{break-inside:auto;border:none}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="#0E0E12"/><path d="M13 13V0a13 13 0 0 1 13 13z" fill="#FF7FC6"/><path d="M13 13H0a13 13 0 0 0 13 13z" fill="#BBB2F7"/></svg>
+    DeploriX Flow
+  </div>
+  <div class="grp">Start here</div>
+  <a href="#changes">What changed in v1.1</a>
+  <a href="#brand">A. Brand kit</a>
+  <a href="#website">B. Website platform</a>
+  <div class="grp">C. Master PRD</div>
+  <a href="#p1">1 Vision &amp; objectives</a>
+  <a href="#p2">2 Users &amp; roles</a>
+  <a href="#p3">3 App structure</a>
+  <a href="#p4">4 Auth &amp; setup</a>
+  <a href="#p5">5 Core HR</a>
+  <a href="#p6">6 Attendance</a>
+  <a href="#p7">7 Shifts</a>
+  <a href="#p8">8–9 Leave &amp; holidays</a>
+  <a href="#p10">10 Payroll</a>
+  <a href="#p11">11–15 Docs, letters, policies, onboarding</a>
+  <a href="#p16">16–21 ATS to exit</a>
+  <a href="#p22">22–26 Workflow to settings</a>
+  <a href="#p27">27 SaaS platform</a>
+  <a href="#p28">28–32 Data, security, tech</a>
+  <div class="grp">D. Additions</div>
+  <a href="#add">New modules &amp; requirements</a>
+  <a href="#ui">UI-to-PRD mapping</a>
+  <a href="#rel">Releases &amp; acceptance</a>
+  <a href="#open">Open decisions</a>
+</nav>
+
+<main>
+<header class="hero">
+  <span class="tag">PRD v1.1 · Brand Kit Edition</span>
+  <h1>DeploriX Flow<br>Master Product Requirements &amp; Brand Kit</h1>
+  <p>A multi-tenant HRMS SaaS, its public website platform and its platform-owner console, in one document. Your original PRD (v1.0) is kept intact; additions are tagged <span class="new">NEW</span> and edits <span class="chg">CHANGED</span>.</p>
+  <div class="meta">
+    <div>Company<b>DeploriX Technologies</b></div>
+    <div>Category<b>HRMS / Workforce SaaS</b></div>
+    <div>Initial tenant<b>15 employees</b></div>
+    <div>Currency · TZ<b>INR · Asia/Kolkata</b></div>
+    <div>Default shift<b>11:00–20:00</b></div>
+    <div>Status<b>Product specification</b></div>
+  </div>
+</header>
+
+<section id="changes">
+  <h2>What changed in v1.1</h2>
+  <p>You asked for the PRD to be planned around a website platform from which you can manage everything, with your UI designs turned into a brand kit. Summary of what I did:</p>
+  <ul>
+    <li><b>Brand kit added</b> (Part A): colours, typography, logo, components, illustration and voice rules, extracted from your four screens.</li>
+    <li><b>Website platform added</b> (Part B) <span class="new">NEW</span>: public marketing site, self-serve signup and trial, customer web app, platform-owner console, and a content manager so you can edit the website without developers.</li>
+    <li><b>Original PRD kept</b> (Part C): all 35 sections, condensed into lists with no requirement removed.</li>
+    <li><b>Gaps filled</b> (Part D) <span class="new">NEW</span>: India compliance, DPDP Act privacy, announcements, org chart, API and webhooks, SSO, billing with GST, and more.</li>
+    <li><b>Release plan adjusted</b> <span class="chg">CHANGED</span>: your screens show features that the v1.0 plan placed in Release 2 (see Part D, UI-to-PRD mapping).</li>
+  </ul>
+  <div class="note warn"><b>Please confirm:</b> I read “Deploy Explore” in your dictation as <b>DeploriX Flow</b>. Brand colours and fonts are approximated by eye from screenshots, so verify them against your design source (Figma or similar) before launch.</div>
+</section>
+
+<!-- ============ A. BRAND KIT ============ -->
+<section id="brand">
+  <h2>A. Brand kit</h2>
+  <p>Source: Employee Dashboard, HR Executive Dashboard, Attendance &amp; Time Tracking and Employee Directory screens. The personality is friendly and calm: soft pastel blocks for status, stark black for the one action that matters, plain white surfaces for data.</p>
+
+  <h3>A1. Logo</h3>
+  <p>A circular mark split into three quarters: ink black, pink and lavender. It sits at the top of the left rail on a white background, at 26–32 px.</p>
+  <p><svg width="64" height="64" viewBox="0 0 26 26" role="img" aria-label="DeploriX Flow logo mark"><circle cx="13" cy="13" r="13" fill="#0E0E12"/><path d="M13 13V0a13 13 0 0 1 13 13z" fill="#FF7FC6"/><path d="M13 13H0a13 13 0 0 0 13 13z" fill="#BBB2F7"/></svg>
+  <br><span class="mono">Placeholder redraw. Replace with the master SVG from your designer.</span></p>
+  <ul><li>Clear space: at least half the mark’s diameter on every side.</li><li>Minimum size: 20 px on screen. Do not recolour, rotate or add shadows.</li><li>Provide: mark only, mark with wordmark, mono black and mono white versions.</li></ul>
+
+  <h3>A2. Colour</h3>
+  <h4>Brand colours (blocks, hero cards, KPI tiles)</h4>
+  <div class="swatches">
+    <div class="sw"><i style="background:#BBB2F7"></i><div><b>Lavender</b><span>#BBB2F7</span><br>Hero cards, selected date, primary tile</div></div>
+    <div class="sw"><i style="background:#FFA95C"></i><div><b>Orange</b><span>#FFA95C</span><br>Second KPI tile, break and warning states</div></div>
+    <div class="sw"><i style="background:#FF7FC6"></i><div><b>Pink</b><span>#FF7FC6</span><br>Third KPI tile, logo, notification dot</div></div>
+    <div class="sw"><i style="background:#0E0E12"></i><div><b>Ink</b><span>#0E0E12</span><br>Primary buttons, active nav icon, text</div></div>
+  </div>
+  <h4>Neutrals and surfaces</h4>
+  <div class="swatches">
+    <div class="sw"><i style="background:#F1F1F5"></i><div><b>Canvas</b><span>#F1F1F5</span><br>Page background with dot grid</div></div>
+    <div class="sw"><i style="background:#FFFFFF"></i><div><b>Surface</b><span>#FFFFFF</span><br>Cards, rail, tables</div></div>
+    <div class="sw"><i style="background:#E6E2FC"></i><div><b>Lavender tint</b><span>#E6E2FC</span><br>Illustration backdrops, info pills</div></div>
+    <div class="sw"><i style="background:#6B6B7B"></i><div><b>Muted text</b><span>#6B6B7B</span><br>Labels, captions, table headers</div></div>
+    <div class="sw"><i style="background:#E4E4EC"></i><div><b>Line</b><span>#E4E4EC</span><br>Borders, dividers</div></div>
+  </div>
+  <h4>Status colours</h4>
+  <p><span class="pill ok">Active · Working · Completed · Paid</span> <span class="pill warn">Probation · On Break · Pending</span> <span class="pill lv">On Leave · Mandatory · E-Sign</span></p>
+  <table>
+    <tr><th>Status</th><th>Background</th><th>Text</th></tr>
+    <tr><td>Positive</td><td class="mono">#D3F6E0</td><td class="mono">#1E7A47</td></tr>
+    <tr><td>Attention</td><td class="mono">#FFE6D0</td><td class="mono">#B4501A</td></tr>
+    <tr><td>Informational</td><td class="mono">#E6E2FC</td><td class="mono">#4A3FB0</td></tr>
+    <tr><td>Error (not in screens)<span class="new">NEW</span></td><td class="mono">#FFE0E6</td><td class="mono">#B3261E</td></tr>
+  </table>
+  <p><b>Usage ratio:</b> about 70% white and canvas, 20% pastel blocks, 10% ink. Never put body text on pink or orange smaller than 14 px; use ink, not white. Check contrast of muted text on tinted backgrounds (aim for 4.5:1).</p>
+
+  <h3>A3. Typography</h3>
+  <div class="type-sample"><div style="font:700 28px/1.2 var(--font);letter-spacing:-.02em">General Shift active for Kiran Shetty</div><span class="mono">Inter 700 · hero headline · 28–32 px</span></div>
+  <div class="type-sample"><div style="font:600 17px var(--font)">Your leave &amp; attendance</div><span class="mono">Inter 600 · section heading · 17–18 px</span></div>
+  <div class="type-sample"><div style="font:400 14px var(--font)">New joiner identity and bank proofs awaiting HR verification.</div><span class="mono">Inter 400 · body · 14 px, line height 1.5</span></div>
+  <div class="type-sample"><div class="timer">04:23:07</div><span class="mono">JetBrains Mono 500 · timers, IDs, times, durations, counts · 12–24 px</span></div>
+  <ul>
+    <li><b>Primary:</b> Inter (sans), fallback system-ui. <b>Data:</b> a monospace (JetBrains Mono suggested) for anything that is a number, time, ID or code, such as <code>EMP-004</code>, <code>08h 12m</code>, <code>11:00 AM</code>, <code>AST-014</code>. Aligned digits make attendance tables easy to scan.</li>
+    <li>Scale: 12 / 13 / 14 / 17 / 22 / 28 / 38 px. Weights: 400, 500, 600, 700 only. Sentence case everywhere.</li>
+    <li>The screens look like Inter and a mono face; confirm exact families with your designer.</li>
+  </ul>
+
+  <h3>A4. Layout and shape</h3>
+  <ul>
+    <li><b>Frame:</b> narrow icon rail (about 52 px) on the left, with logo at top and logout at the bottom; top bar with a wide pill search field, quick-action icon, notification bell with pink dot, and avatar.</li>
+    <li><b>Main area:</b> content column plus a right column (about 280 px) for calendar, tasks, action queue and event log.</li>
+    <li><b>Radius:</b> hero cards 20–24 px; tiles 16–18 px; inner cards 14 px; buttons and pills fully rounded. <b>Shadow:</b> almost none; separation comes from white on canvas and a hairline border.</li>
+    <li><b>Spacing:</b> 4 px base grid: 8, 12, 16, 24, 32.</li>
+    <li><b>Background:</b> canvas with a subtle dot grid in marketing and presentation surfaces; the app itself may use a plain canvas.</li>
+  </ul>
+
+  <h3>A5. Components</h3>
+  <p><b>Hero status card</b> (lavender, with line illustration at right):</p>
+  <div style="background:var(--lav);border-radius:22px;padding:20px 24px;max-width:560px">
+    <span class="pill" style="background:#fff">WORKING · IST</span> <span class="timer">&nbsp;04:23:07</span>
+    <div style="font:700 20px var(--font);margin:8px 0 4px">General Shift active for Kiran Shetty (EMP-004)</div>
+    <div style="font-size:12px;margin-bottom:14px">Checked in at 11:00 AM · Total break 01h 00m · Shift ends 08:00 PM</div>
+    <span class="btn dark">Start Break</span><span class="btn" style="background:#fff">End Day</span>
+  </div>
+  <p><b>KPI tiles</b> (one lavender, one orange, one pink; large label, thin progress bar, mono figure):</p>
+  <div class="cards">
+    <div class="kpi" style="background:var(--lav)"><small>08 / 12</small><br><b>Casual Leave</b></div>
+    <div class="kpi" style="background:var(--org)"><small>05 / 06</small><br><b>Sick Leave</b></div>
+    <div class="kpi" style="background:var(--pink)"><small>14 / 18</small><br><b>Earned Leave</b></div>
+  </div>
+  <p><b>Buttons and pills:</b> <span class="btn dark">Primary</span><span class="btn light">Secondary</span> Primary is ink with white text, one per card. Secondary is white with border. Status pills use the tables above.</p>
+  <p><b>Tables:</b> white card, muted header row in 12 px, one row per record, status pill at the far right, mono for IDs and times. <b>Calendar:</b> month header with chevrons, today highlighted by a lavender rounded square. <b>Event log:</b> coloured dot per event type with a mono time at right and an “Immutable” lavender pill.</p>
+
+  <h3>A6. Illustration and imagery</h3>
+  <p>Monoline human illustrations in ink with pink and lavender accents, placed on lavender-tint backdrops or hero cards. Use one illustration per hero or empty state. Photos are limited to employee avatars (circular); initials on a coloured circle when no photo exists. The screens show a broken avatar image in the directory, so the app must always fall back to initials.</p>
+
+  <h3>A7. Icons and motion</h3>
+  <ul><li>Outline icons, 1.5 px stroke, 16–20 px, inside white or tinted circles. Active rail item is an ink filled circle with a white icon.</li><li>Motion only where it confirms an action (timer ticking, break starting, approval completing). Respect reduced motion.</li></ul>
+
+  <h3>A8. Voice and copy</h3>
+  <div class="two">
+    <div class="do"><b>Do</b><ul><li>Plain verbs: “Start Break”, “Run Dec Payroll”, “Review Docs”.</li><li>Say what happened and what to do next.</li><li>Sentence case; keep one name per action everywhere.</li></ul></div>
+    <div class="dont"><b>Don’t</b><ul><li>Jargon like “webhook configuration” in employee screens.</li><li>Apologetic or cute error messages.</li><li>Different names for one action (Submit vs Apply vs Send).</li></ul></div>
+  </div>
+
+  <h3>A9. Website and document application <span class="new">NEW</span></h3>
+  <ul>
+    <li>Marketing site uses the same palette: lavender hero, orange and pink feature tiles, ink buttons, mono numerals for stats and pricing.</li>
+    <li>Product screenshots on the site are the real app screens (these four) placed on the dot-grid canvas, as in your presentation boards.</li>
+    <li>Emails: white card on canvas, lavender header strip, one ink button. Payslip PDF: white, ink text, lavender header band, mono figures right-aligned.</li>
+  </ul>
+
+  <h3>A10. Design tokens (copy into Tailwind or CSS)</h3>
+<pre>:root{
+  --color-lavender:#BBB2F7; --color-lavender-tint:#E6E2FC;
+  --color-orange:#FFA95C;   --color-pink:#FF7FC6;
+  --color-ink:#0E0E12;      --color-canvas:#F1F1F5; --color-surface:#FFFFFF;
+  --color-muted:#6B6B7B;    --color-line:#E4E4EC;
+  --color-ok-bg:#D3F6E0;    --color-ok-fg:#1E7A47;
+  --color-warn-bg:#FFE6D0;  --color-warn-fg:#B4501A;
+  --color-error-bg:#FFE0E6; --color-error-fg:#B3261E;
+  --font-sans:'Inter',system-ui,sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,monospace;
+  --radius-hero:22px; --radius-tile:16px; --radius-card:14px; --radius-pill:999px;
+}
+/* tailwind.config.ts: extend.colors = { lavender, orange, pink, ink, canvas, ... } */</pre>
+</section>
+
+<!-- ============ B. WEBSITE PLATFORM ============ -->
+<section id="website">
+  <h2>B. Website platform <span class="new">NEW</span></h2>
+  <p>Goal: one web platform where you can run DeploriX Flow as a business and where each customer runs its HR. It has four surfaces on one codebase and one login system, so you can manage everything without developer help.</p>
+  <table>
+    <tr><th>Surface</th><th>Audience</th><th>Address (example)</th><th>Purpose</th></tr>
+    <tr><td>1. Marketing website</td><td>Visitors, prospects</td><td>deplorix.com (placeholder)</td><td>Explain the product, capture leads, start trials</td></tr>
+    <tr><td>2. Customer web app</td><td>Employees, managers, HR, payroll, finance</td><td>app.deplorix.com, optional <code>company.deplorix.com</code></td><td>The HRMS described in Part C</td></tr>
+    <tr><td>3. Platform console</td><td>You and your team</td><td>admin.deplorix.com</td><td>Run companies, plans, billing, support, content</td></tr>
+    <tr><td>4. Help centre and status</td><td>Customers</td><td>help. and status. subdomains</td><td>Docs, tutorials, release notes, uptime</td></tr>
+  </table>
+
+  <h3>B1. Marketing website</h3>
+  <h4>Pages</h4>
+  <p class="f">Home · Features (one page per module group: People, Attendance, Leave, Payroll, Documents, Performance, Helpdesk) · Pricing · Industries (IT, services, education, retail, multi-branch) · Why DeploriX Flow · Book a demo · Start free trial · About · Contact · Customers and case studies · Blog and resources · Security and privacy · Careers (fed by the ATS later) · Legal pages (Terms, Privacy, DPA, Refund, Cookie policy) · 404 and maintenance pages</p>
+  <h4>Capabilities</h4>
+  <ul class="cols">
+    <li>Pricing page driven by the plan table in the console, so price changes need no deploy</li>
+    <li>Plan comparison with seat slider and monthly or annual toggle, INR with GST note</li>
+    <li>Lead forms: demo request, contact, newsletter; stored as leads with source and UTM</li>
+    <li>Self-serve trial signup that creates a tenant and starts the setup wizard (PRD 4.3)</li>
+    <li>SEO: titles, descriptions, Open Graph, sitemap, structured data, clean URLs</li>
+    <li>Analytics and consent-aware cookie banner</li>
+    <li>Fast: static or cached rendering, optimised images, target LCP under 2.5 s</li>
+    <li>Responsive, accessible (WCAG 2.2 AA target), reduced-motion safe</li>
+    <li>Optional multi-language later (English first; Hindi and Kannada candidates)</li>
+    <li>Chat or support widget, behind a feature flag</li>
+  </ul>
+
+  <h3>B2. Website content manager (CMS) <span class="new">NEW</span></h3>
+  <p>Part of the platform console so you can edit the public site yourself.</p>
+  <ul class="cols">
+    <li>Edit page copy, headings, images and calls to action with draft, preview, schedule and publish</li>
+    <li>Reusable blocks: hero, feature tiles, logo strip, testimonial, FAQ, pricing table, CTA band (built from the brand kit)</li>
+    <li>Blog and case study editor, categories, authors, SEO fields</li>
+    <li>Media library with alt text</li>
+    <li>Navigation and footer editor</li>
+    <li>Version history and rollback; editor and publisher roles</li>
+    <li>Redirects manager, announcement banner, legal page versions</li>
+    <li>Form and lead inbox with status (New, Contacted, Demo booked, Trial, Won, Lost) and CSV export</li>
+  </ul>
+
+  <h3>B3. Public signup, trial and onboarding</h3>
+  <ol>
+    <li>Visitor chooses plan or trial, enters work email, company name, company size.</li>
+    <li>Email verification, Super Admin account created, tenant provisioned from a template (departments, leave types, India holiday template, default 11:00–20:00 shift).</li>
+    <li>Setup wizard (PRD 4.3) with saved progress and an in-app checklist.</li>
+    <li>Trial period and limits configurable per plan (suggested default: 14 days, up to 10 employees). Reminder emails at day 7, 12 and expiry.</li>
+    <li>Convert to paid through Razorpay or another provider; read-only mode after expiry with a grace period before data is archived.</li>
+  </ol>
+
+  <h3>B4. Platform console: manage everything <span class="chg">CHANGED</span></h3>
+  <p>Extends PRD section 27. Tenant employee records stay private (PRD 2.1); support access to a tenant is by time-limited, customer-approved impersonation with audit logging.</p>
+  <table>
+    <tr><th>Area</th><th>What you can do</th></tr>
+    <tr><td>Companies</td><td>Create, search, suspend, reactivate, delete (with retention rules), view usage, seat counts, setup progress, last login</td></tr>
+    <tr><td>Plans and entitlements</td><td>Create plans, set price, seat limits, module flags, trial rules, add-ons; override per tenant</td></tr>
+    <tr><td>Billing</td><td>Invoices with GST, payment links, failed payment retries, credit notes, refunds, renewals, revenue and MRR dashboards</td></tr>
+    <tr><td>Leads and sales</td><td>Lead inbox, demo bookings, trial funnel, conversion metrics</td></tr>
+    <tr><td>Support</td><td>Ticket inbox from customers, canned replies, customer-approved impersonation, SLA timers</td></tr>
+    <tr><td>Website CMS</td><td>Pages, blog, media, navigation, forms (B2)</td></tr>
+    <tr><td>Feature flags and releases</td><td>Enable modules per tenant, staged rollouts, release notes publishing, in-app announcements</td></tr>
+    <tr><td>Platform settings</td><td>Email templates, legal documents, default templates (holidays, leave, shifts, letters), integrations keys</td></tr>
+    <tr><td>Team and access</td><td>Platform roles: Owner, Admin, Support, Sales, Content editor, Finance, Read-only</td></tr>
+    <tr><td>Monitoring</td><td>Usage analytics, error rate, background jobs, audit logs, data export requests</td></tr>
+  </table>
+
+  <h3>B5. Help centre and status page</h3>
+  <ul><li>Searchable articles by module, setup guides, short videos, release notes, in-app “?” links to the right article.</li><li>Public status page with incident history; subscription for email updates.</li></ul>
+
+  <h3>B6. Domains and tenancy on the website</h3>
+  <ul><li>Tenant resolved by login and by subdomain (<code>company.deplorix.com</code>). Custom domains for enterprise later.</li><li>Tenant branding: company logo and name in the app header and payslips; DeploriX brand kit stays as the base theme.</li></ul>
+</section>
+
+<!-- ============ C. MASTER PRD ============ -->
+<section id="p1">
+  <h2>C. Master PRD (v1.0, preserved)</h2>
+  <h3>1. Product vision</h3>
+  <p>DeploriX Flow is a complete web-based HRMS platform that helps companies manage the whole employee lifecycle, from hiring to exit. It centralises employee information, attendance, shifts, leave, payroll, documents, approvals, requests, performance, expenses, assets and reporting.</p>
+  <p><b>Supports:</b> small businesses, startups, IT companies, service companies, educational institutions, retail, multi-branch companies and growing organisations. Companies configure HR processes without custom development.</p>
+  <h4>1.1 Objectives</h4>
+  <ol class="cols">
+    <li>Eliminate manual employee record management.</li><li>Reduce attendance tracking through spreadsheets.</li><li>Automate leave calculations and approvals.</li><li>Connect attendance and leave to payroll.</li><li>Make salary processing transparent and auditable.</li><li>Give employees self-service access.</li><li>Centralise documents and policies.</li><li>Automate onboarding and exit.</li><li>Provide actionable HR and management dashboards.</li><li>Let DeploriX sell the platform by subscription to many companies.</li>
+  </ol>
+  <h4>1.2 Principles</h4>
+  <p class="f">One employee record across modules · one source of truth for attendance · payroll uses approved and locked input · every important action has an audit trail · every company has separate, isolated data · all workflows configurable · easy to use without HR training.</p>
+</section>
+
+<section id="p2">
+  <h3>2. Users and roles</h3>
+  <table>
+    <tr><th>Role</th><th>Permissions</th></tr>
+    <tr><td>2.1 Platform Owner</td><td>Create and manage companies; manage subscriptions, plans and platform billing; platform analytics; support tickets; integrations; platform settings; platform audit logs. Tenant employee records and private documents are not automatically accessible.</td></tr>
+    <tr><td>2.2 Company Super Admin</td><td>Company configuration; departments and designations; company users; assign permissions; authorised reports; approval workflows; approve payroll where authorised; company policies.</td></tr>
+    <tr><td>2.3 HR Admin</td><td>Create and update employee records; onboarding; attendance; leave; shifts; employee documents; lifecycle; letters; publish policies; HR reports.</td></tr>
+    <tr><td>2.4 Payroll Admin</td><td>Salary structures and versions; run payroll; review calculations; authorised adjustments; payslips; record salary payments; payroll reports.</td></tr>
+    <tr><td>2.5 Manager</td><td>View assigned employees; team attendance; approve team leave; review attendance corrections; view assigned performance; assign goals; give feedback.</td></tr>
+    <tr><td>2.6 Employee</td><td>Own profile and permitted updates; check in/out; breaks; view attendance; apply for leave; submit expenses; view payslips; download authorised documents; acknowledge policies; submit HR requests; view assigned tasks.</td></tr>
+    <tr><td>2.7 Finance Approver</td><td>Review permitted expenses; view approved payroll summaries; verify payment records; authorised financial reports.</td></tr>
+    <tr><td>2.8 Auditor</td><td>Read-only access to assigned records and audit reports.</td></tr>
+  </table>
+</section>
+
+<section id="p3">
+  <h3>3. Global application structure</h3>
+  <p class="f"><b>3.1 Main navigation (role- and permission-based):</b> Overview · My Workspace · People · Attendance · Leave · Shifts · Payroll · Recruitment · Onboarding · Documents · Policies · Performance · Expenses · Assets · Helpdesk · Reports · Settings</p>
+  <p class="f"><b>3.2 Top bar:</b> company switcher · global search · quick action menu · notifications · help centre · profile menu</p>
+  <p class="f"><b>3.3 Global search:</b> employee name, employee ID, department, designation, document title, payroll month, leave request, expense request, ticket ID. Results respect permissions.</p>
+  <h3>4. Authentication and company setup</h3>
+  <p class="f"><b>4.1 Authentication:</b> company registration · email verification · login · logout · forgot and reset password · session management · optional MFA · account invitation · invitation expiry · account deactivation · secure session revocation</p>
+  <p class="f"><b>4.2 Registration fields:</b> company name · legal entity name · industry · size · website · email · phone · registered address · country · state · city · logo · timezone · currency · Super Admin details</p>
+  <p class="f"><b>4.3 Setup wizard (save and resume):</b> Company information → Departments → Designations → Reporting hierarchy → Work locations → Working days and holidays → Shifts → Leave policies → Payroll configuration → Approval workflows → Employee import → Invite employees</p>
+</section>
+
+<section id="p5">
+  <h3>5. Core HR and employee management</h3>
+  <p class="f"><b>5.1 Directory shows:</b> photo, employee ID, name, email, phone, department, designation, reporting manager, joining date, employment type, status, work location. <b>Features:</b> search, sort, filter, pagination, export, bulk import, bulk update, add, view, edit, deactivate.</p>
+  <h4>5.2 Employee profile tabs</h4>
+  <ul class="cols">
+    <li><b>A Personal:</b> full and preferred name, date of birth, gender where required, personal and work email, phone, address, photo</li>
+    <li><b>B Contact:</b> current and permanent address, emergency contact name, number, relationship</li>
+    <li><b>C Employment:</b> employee ID, joining date, department, designation, manager, type, location, probation start/end, confirmation date, notice period, status</li>
+    <li><b>D Education:</b> qualification, institution, year, certificates</li>
+    <li><b>E Previous experience:</b> employer, designation, dates, documents</li>
+    <li><b>F Bank:</b> holder, bank, account number, IFSC, account type</li>
+    <li><b>G Statutory:</b> PAN, PF, ESI, other applicable</li>
+    <li><b>H Salary:</b> CTC, basic, HRA, allowances, variable pay, deductions, effective date, history</li>
+    <li><b>I Documents:</b> identity, education, experience, employment, other</li>
+    <li><b>J Activity:</b> profile changes, attendance changes, leave, salary revisions, documents, approvals, performance events</li>
+  </ul>
+  <p>Confidential information is field-level permission controlled. Collect identity information only where necessary and lawful, with masking, access controls and retention rules.</p>
+  <p class="f"><b>5.3 Lifecycle:</b> Pre-joining → Onboarding → Active → Probation → Confirmed → Notice period → Exited → Alumni. Every transition is recorded in employee history.</p>
+</section>
+
+<section id="p6">
+  <h3>6. Attendance management</h3>
+  <p class="f"><b>6.1 Employee interface:</b> actions Check In · Start Break · End Break · Check Out. Shows current status, first and last check-in, break history, net work duration, total break duration, shift timing, daily summary. Multiple breaks supported.</p>
+  <p><b>6.2 Engine:</b> based on server-recorded events. Store employee ID, tenant ID, event type, server timestamp, source, device or session reference, event sequence, correction reference, actor, approval status. Event types: <code>CHECK_IN</code> <code>BREAK_START</code> <code>BREAK_END</code> <code>CHECK_OUT</code> <code>ADMIN_CORRECTION</code> <code>APPROVED_REGULARISATION</code>. The UI timer derives from authoritative server timestamps; refresh must not reset working time. Use idempotency keys and event validation to prevent duplicate punches on retries.</p>
+  <p class="f"><b>6.3 Calculations:</b> total elapsed, total break, net working, scheduled duration, late arrival, early departure, overtime, missing checkout, attendance status.</p>
+  <p>Sample schedule (configurable): shift 11:00 AM–8:00 PM; work 11:00–2:00; break 2:00–3:00; work 3:00–5:30; break 5:30–5:45; work 5:45–8:00; net 7h 45m; breaks 1h 15m.</p>
+  <p class="f"><b>6.4 Administration:</b> daily, monthly, live status, team, missing punches, late arrivals, early exits, overtime, correction requests, approvals, import, export, lock.</p>
+  <p class="f"><b>6.5 Sources:</b> initial = web check-in/out, HR-admin correction, bulk import. Future = biometric, GPS, geofencing, kiosk, device integrations. Do not assume GPS or biometric in the web-only release.</p>
+
+  <h3>7. Shifts and scheduling</h3>
+  <p class="f">Create, edit, assign (individual or department), shift calendar, rotational, night and split shifts, weekly offs, grace periods, break configuration, overtime configuration, shift change requests, shift history. Effective dates and assignment history required.</p>
+
+  <h3 id="p8">8. Leave management</h3>
+  <p class="f"><b>8.1 Types:</b> Casual · Sick · Earned · Privilege · Unpaid · Compensatory Off · custom.</p>
+  <p class="f"><b>8.2 Policy:</b> annual entitlement, monthly accrual, accrual start, carry forward, max accumulation, encashment eligibility, half-day eligibility, minimum application period, max consecutive days, notice period, probation restrictions, negative balance rule, supporting document requirement.</p>
+  <p class="f"><b>8.3 Application:</b> leave type, start, end, full or half day, number of days, reason, attachment, approver.</p>
+  <p class="f"><b>8.4 Approval:</b> manager, HR if configured, additional if configured, rejection reason, cancellation request, approval history, notifications. <b>8.5 Calendar:</b> mine, team, department, company holidays.</p>
+  <h3>9. Holiday management</h3>
+  <p class="f">Create/edit holiday, name, date, type, applicable location and department, optional or mandatory, holiday calendar, regional lists, import/export.</p>
+</section>
+
+<section id="p10">
+  <h3>10. Payroll management</h3>
+  <p class="f"><b>10.1 Earnings:</b> basic, HRA, special allowance, conveyance, other allowances, variable pay, bonus, incentives, reimbursements, other configured. <b>Deductions:</b> PF, ESI, Professional Tax, TDS, loan recovery, advance recovery, unpaid leave adjustments, other configured. Statutory applicability, eligibility and formulas are configurable and validated against current law; nothing hardcoded.</p>
+  <p><b>10.2 Salary revision:</b> previous, revised, effective date, reason, approval, history, audit trail. Revisions are versioned; past payroll periods never change.</p>
+  <p class="f"><b>10.3 Processing:</b> 1 select month → 2 check eligibility → 3 retrieve effective salary versions → 4 import approved attendance → 5 retrieve approved leave → 6 calculate earnings → 7 calculate deductions → 8 apply authorised adjustments → 9 run validations → 10 review → 11 approve → 12 lock → 13 generate payslips → 14 record payment details.</p>
+  <p class="f"><b>10.4 Manual payroll:</b> employee, month, earnings, deductions, incentives, bonus, reimbursements, adjustments, remarks, approval status. Adjustments record actor, reason, timestamp and approval.</p>
+  <p class="f"><b>10.5 Validation flags:</b> missing bank info · missing salary structure · duplicate entry · invalid effective dates · unapproved attendance · unapproved leave · negative net salary · unusual salary change · missing statutory info · missing approvals.</p>
+  <p class="f"><b>10.6 States:</b> Draft → Calculating → Validation Required → Under Review → Pending Approval → Approved → Locked → Payslip Generated → Partially Paid → Paid; Reopened with authorisation. Locked payroll is editable only through a permission-controlled reopening workflow with audit record.</p>
+  <p class="f"><b>10.7 Payslip:</b> employer, employee, ID, designation, department, pay period, paid days, earnings, deductions, gross, net, payment details where appropriate; downloadable PDF.</p>
+  <p class="f"><b>10.8 Payment tracking (separate from approval):</b> Not initiated · Processing · Partially paid · Paid · Failed. Record date, reference, method, amount; bulk import of payment records.</p>
+</section>
+
+<section id="p11">
+  <h3>11. Document management</h3>
+  <p class="f">Employee and company vaults, categories, secure upload, PDF preview, download permissions, verification status, expiry, renewal reminders, version history, access log. Private storage with short-lived authorised links; never public.</p>
+  <h3>12. Letter generation</h3>
+  <p class="f"><b>Templates:</b> offer, appointment, employment agreement, probation, confirmation, increment, promotion, experience, relieving, warning, custom. <b>Features:</b> template builder, dynamic placeholders, preview, approval, PDF, e-signature integration, storage, delivery tracking.</p>
+  <h3>13. Policies and handbook</h3>
+  <p class="f">Create, upload, edit, version, publish, assign to departments or employees, effective date, expiry or review date, acknowledgement checkbox, e-signature integration, pending acknowledgement report, signed archive. The policy version each employee acknowledged is kept.</p>
+  <h3>14. Onboarding</h3>
+  <p class="f">Pre-joining checklist, employee information form, document submission and verification, offer acceptance, appointment letter, account creation, manager and shift assignment, policy acknowledgement, asset allocation, task assignment, completion report. HR configures templates by department and employment type.</p>
+  <h3>15. Probation and confirmation</h3>
+  <p class="f">Duration, start, end, review reminder, manager feedback, HR review, extend, confirm, confirmation letter, status update, approval history.</p>
+</section>
+
+<section id="p16">
+  <h3>16. Recruitment / ATS (planned, not needed for first release)</h3>
+  <p class="f">Requisitions, job descriptions, posting records, candidate profiles, resume upload, pipeline, interview scheduling and feedback, hiring decisions, offers, offer acceptance, candidate-to-employee conversion. Pipeline: Applied → Screening → Shortlisted → Interview → Selected → Offer → Hired → Rejected.</p>
+  <h3>17. Performance management</h3>
+  <p class="f">Review cycles, goals, KPIs, self-review, manager review, peer feedback, 360 feedback, rating scales, history, development plans, improvement plans, promotion and salary revision recommendations.</p>
+  <h3>18. Expenses and claims</h3>
+  <p class="f">Categories, expense policy, submission, receipt upload, amount, date, description, project or cost centre, manager and finance approval, reimbursement status, payment reference, history, reports.</p>
+  <h3>19. Asset management</h3>
+  <p class="f">Inventory, category, asset ID, serial number, name, purchase date, assigned employee, assignment and return dates, condition, warranty, return checklist, history.</p>
+  <h3>20. Help desk</h3>
+  <p class="f"><b>Categories:</b> HR support, payroll queries, attendance corrections, leave queries, document requests, IT support, asset requests, other. <b>Fields:</b> ticket ID, category, subject, description, attachment, priority, assigned team, status, resolution, comments, created and closed dates. <b>Status:</b> Open → Assigned → In Progress → Waiting for Employee → Resolved → Closed.</p>
+  <h3>21. Exit management</h3>
+  <p class="f">Resignation, manager approval, HR review, notice period, last working day, handover checklist, asset return, access revocation, outstanding claims, loan or advance recovery, leave encashment where applicable, final settlement, experience and relieving letters, exit interview, alumni status.</p>
+</section>
+
+<section id="p22">
+  <h3>22. Workflow engine</h3>
+  <p class="f"><b>Elements:</b> trigger, request type, initiator, approver, level, conditions, SLA, escalation, notification, completion action. <b>Support:</b> single and multi-level, department-based and manager-based approvers, conditional approvals, delegation, escalation, reassignment, history. <b>Initial templates:</b> leave, attendance regularisation, expense claim, salary revision, employee information update, document request, shift change, resignation.</p>
+  <h3>23. Notification engine</h3>
+  <p class="f"><b>Channels:</b> in-app, email. <b>Events:</b> employee invitation, onboarding reminder, leave submission/approval/rejection, missing checkout, attendance correction, payroll completed, payslip available, policy acknowledgement, probation reminder, document expiry, expense approval, exit checklist. Preferences configurable by user and company.</p>
+  <h3>24. Dashboards</h3>
+  <ul class="cols">
+    <li><b>Employee:</b> attendance, working hours, leave balance, payslips, requests, tasks, announcements</li>
+    <li><b>Manager:</b> team attendance, team leave, pending approvals, team performance, team reports</li>
+    <li><b>HR:</b> headcount, attendance, leave, onboarding, probation, payroll progress, pending HR tasks, document completion</li>
+    <li><b>Company Super Admin:</b> workforce, payroll cost, attendance rate, department analytics, attrition, pending approvals</li>
+    <li><b>Platform Owner:</b> companies, subscriptions, revenue, trial accounts, renewals, failed payments, support tickets, platform usage</li>
+  </ul>
+  <h3>25. Reporting and analytics</h3>
+  <p class="f"><b>Reports:</b> employee master, employee changes, headcount, department, attendance muster, daily and monthly attendance, late arrival, overtime, leave balance, leave utilisation, payroll register, salary statement, payslip report, payment status, claims, asset, probation, turnover, exit, document expiry, performance. <b>Features:</b> date, department and employee filters; export CSV/XLSX/PDF; saved filters; permission-aware data; generation history.</p>
+  <h3>26. Company settings</h3>
+  <p class="f">Profile, logo, branches, departments, designations, reporting hierarchy, work locations, workweek, holidays, shifts, leave policies, payroll settings, approval workflows, notification settings, user access, integrations, custom fields.</p>
+</section>
+
+<section id="p27">
+  <h3>27. SaaS platform management</h3>
+  <p class="f">Company registration, directory, status, subscription plans, trial management, billing, invoices, payment tracking, renewals, add-ons, feature entitlements, employee seat limits, subscription history, customer support, platform settings, audit logs, usage analytics. Each tenant has independent data, settings, users, permissions and entitlements. <i>Expanded in Part B4.</i></p>
+</section>
+
+<section id="p28">
+  <h3>28. Database and multi-tenancy</h3>
+  <p>Relational database with tenant-aware records; every tenant-owned table has <code>tenant_id</code> and enforced isolation; foreign keys, indexes, constraints, historical records and effective dates.</p>
+  <p class="f mono" style="line-height:1.9">tenants · tenant_settings · subscriptions · subscription_plans · plan_features · users · user_roles · role_permissions · employees · employee_personal_details · employee_employment_details · employee_bank_details · employee_statutory_details · employee_salary_versions · departments · designations · reporting_relationships · work_locations · shifts · shift_assignments · attendance_events · attendance_daily_summaries · attendance_corrections · leave_types · leave_policies · leave_balances · leave_requests · holiday_calendars · holidays · payroll_periods · payroll_runs · payroll_entries · payroll_components · payroll_adjustments · payroll_payments · payslips · documents · document_versions · document_access_logs · letter_templates · generated_letters · policies · policy_versions · policy_acknowledgements · onboarding_templates · onboarding_tasks · employee_tasks · performance_cycles · performance_goals · performance_reviews · expense_claims · expense_items · assets · asset_assignments · helpdesk_tickets · helpdesk_comments · workflows · workflow_steps · approval_requests · approval_actions · notifications · audit_logs · branches · integration_settings</p>
+  <p><b>New tables for Part B and D:</b> <span class="new">NEW</span></p>
+  <p class="f mono" style="line-height:1.9">leads · lead_events · cms_pages · cms_blocks · cms_posts · cms_media · cms_redirects · site_forms · invoices · invoice_lines · payment_attempts · coupons · feature_flags · tenant_domains · platform_users · platform_roles · support_impersonation_sessions · announcements · announcement_reads · api_keys · webhooks · webhook_deliveries · consent_records · data_requests · statutory_rules · statutory_rule_versions · compliance_calendar · holiday_templates · org_units</p>
+
+  <h3>29. Security requirements</h3>
+  <p class="f">Tenant isolation · row-level security · server-side authorisation · role-based and field-level permissions · private document storage · short-lived signed URLs · secure password handling · optional MFA · session management · audit logs · encryption in transit and at rest · backup and recovery · rate limiting · input validation · protection against common web vulnerabilities · no service-role credentials in browser code · no cross-tenant access · retention and deletion workflows.</p>
+  <h3>30. Technical architecture</h3>
+  <p class="f"><b>Frontend:</b> Next.js, React, TypeScript, Tailwind CSS, shadcn/ui (themed with the brand tokens in A10). <b>Backend:</b> Next.js server APIs or dedicated service, TypeScript, Zod, server-side permission checks. <b>Database:</b> Supabase PostgreSQL with RLS. <b>Auth:</b> Supabase Auth. <b>Storage:</b> private Supabase buckets. <b>Services:</b> transactional email, PDF generation, Razorpay or similar, e-signature provider, error monitoring, product analytics. <b>Hosting:</b> Vercel or equivalent, managed PostgreSQL, separate development, staging and production.</p>
+  <h3>31. Audit and data integrity</h3>
+  <p class="f"><b>Log:</b> employee data changes, salary changes, attendance corrections, leave approvals, payroll modifications, locking and reopening, document downloads, permission changes, company configuration changes, subscription changes. <b>Each entry:</b> tenant, actor, action, entity type, entity ID, timestamp, before/after values, reason, request or session reference. Sensitive records have retention and access rules.</p>
+  <h3>32. Non-functional requirements</h3>
+  <p class="f">Responsive desktop-first · accessible forms · clear loading and empty states · consistent errors · paginated tables · search and filters · reliable background jobs · idempotent event processing · secure uploads · backup strategy · monitoring · fast dashboards · timezone-safe attendance and payroll · export and recovery procedures.</p>
+</section>
+
+<!-- ============ D. ADDITIONS ============ -->
+<section id="add">
+  <h2>D. Additions and recommended changes <span class="new">NEW</span></h2>
+  <p>Items I suggest adding because a product sold to Indian companies, with a public website, will need them. Decide in the open-decisions list; priority is my recommendation.</p>
+  <table>
+    <tr><th>#</th><th>Addition</th><th>Why it matters</th><th>Release</th></tr>
+    <tr><td>D1</td><td><b>India statutory pack:</b> PF, ESI, Professional Tax by state, TDS on salary, gratuity, bonus, Form 16, PF and ESI challan data, labour welfare fund, statutory rule versions with effective dates, compliance calendar with due-date reminders</td><td>PRD says “configurable”; customers will expect ready defaults they can verify with their CA</td><td>R1 basic, R5 advanced</td></tr>
+    <tr><td>D2</td><td><b>DPDP Act 2023 privacy:</b> consent records, privacy notice, data subject requests (access, correction, erasure), retention schedules, breach log, data processing agreement for tenants</td><td>HR data is personal data; also needed for B2B sales</td><td>R1</td></tr>
+    <tr><td>D3</td><td><b>Announcements and company feed</b> (appears on the employee dashboard in your screen), read receipts, targeting by department or location</td><td>Listed in PRD 24 but has no module</td><td>R2</td></tr>
+    <tr><td>D4</td><td><b>Org chart</b> and reporting tree view</td><td>Natural from reporting hierarchy</td><td>R2</td></tr>
+    <tr><td>D5</td><td><b>Employee tasks</b> (checklists, e-sign requests, asset handover) as a unified “Upcoming &amp; tasks” list</td><td>Present in the employee dashboard; table <code>employee_tasks</code> exists</td><td>R1 minimal, R2 full</td></tr>
+    <tr><td>D6</td><td><b>Billing with GST:</b> GST invoices, TDS handling on customer payments, annual plans, proration on seat changes, dunning</td><td>Needed from the first paying customer</td><td>R1 manual, R4 automated</td></tr>
+    <tr><td>D7</td><td><b>Public API, API keys and webhooks</b></td><td>Integrations with accounting, biometric and ERP tools</td><td>R4</td></tr>
+    <tr><td>D8</td><td><b>SSO</b> (Google Workspace, Microsoft Entra, SAML) and optional SCIM</td><td>Common enterprise requirement</td><td>R4</td></tr>
+    <tr><td>D9</td><td><b>Work-from-home and on-duty requests</b>, comp-off earning rules, attendance regularisation reasons</td><td>Very common in Indian IT and service firms</td><td>R2</td></tr>
+    <tr><td>D10</td><td><b>Timesheets and project allocation</b> (optional add-on)</td><td>Service companies bill by hour; supports cost-centre claims</td><td>R3</td></tr>
+    <tr><td>D11</td><td><b>Mobile-friendly PWA</b> for check-in, leave, payslips (still web only; no native app)</td><td>Most employees punch in from phones</td><td>R2</td></tr>
+    <tr><td>D12</td><td><b>Loans and advances module</b> with EMI schedule feeding payroll recovery</td><td>Payroll lists recovery but no source module</td><td>R2</td></tr>
+    <tr><td>D13</td><td><b>Full and final settlement calculator</b> and gratuity</td><td>Part of exit management</td><td>R3</td></tr>
+    <tr><td>D14</td><td><b>Data import tools</b> with validation preview and error file; employee, attendance, opening leave balances, salary</td><td>Migration decides trial-to-paid conversion</td><td>R1</td></tr>
+    <tr><td>D15</td><td><b>Operational targets:</b> uptime 99.9%, RPO 15 min, RTO 4 h, daily backups with restore test, monthly access review, penetration test before launch</td><td>PRD asks for backup and monitoring without targets</td><td>R1</td></tr>
+    <tr><td>D16</td><td><b>Tenant branding</b> (logo, name on payslips and letters) and email sender domain</td><td>Customers expect their name on employee-facing output</td><td>R2</td></tr>
+    <tr><td>D17</td><td><b>Notification channels:</b> WhatsApp and SMS later; digest emails</td><td>PRD has in-app and email only</td><td>R4–R5</td></tr>
+    <tr><td>D18</td><td><b>Localisation:</b> date and number formats, Indian digit grouping (₹84,500), future Hindi and regional languages</td><td>Shown ₹ in screens</td><td>R1 formats, later languages</td></tr>
+    <tr><td>D19</td><td><b>Test strategy:</b> unit, integration, tenant-isolation tests on every release, payroll golden-file tests, accessibility checks</td><td>PRD requires test cases per module</td><td>All</td></tr>
+  </table>
+  <h3>Suggested edits to existing sections <span class="chg">CHANGED</span></h3>
+  <ul>
+    <li><b>2.1 Platform Owner:</b> add platform roles (B4) and customer-approved, time-limited support impersonation.</li>
+    <li><b>4.1 Authentication:</b> add SSO (D8), login rate limiting and device list.</li>
+    <li><b>6.3 Attendance:</b> add rounding rules, half-day thresholds, and auto check-out time for missing checkouts.</li>
+    <li><b>10.1 Payroll:</b> add arrears, supplementary payroll runs and payroll for exited employees.</li>
+    <li><b>24 Dashboards:</b> the screens show a calendar, upcoming tasks and an “HR action queue”; add these as named widgets.</li>
+    <li><b>27 SaaS platform:</b> replace by Part B4 which includes leads, CMS, flags and support.</li>
+  </ul>
+</section>
+
+<section id="ui">
+  <h2>UI-to-PRD mapping</h2>
+  <p>What each supplied screen implies, and where the screen goes beyond the v1.0 release plan.</p>
+  <table>
+    <tr><th>Screen</th><th>PRD sections</th><th>Notes</th></tr>
+    <tr><td>Employee Dashboard</td><td>24 (Employee), 6.1, 8, 13, 10.7, 19, 12</td><td>Shows live shift timer, Start Break / End Day, leave balances, policy acknowledgement, payslip summary, laptop handover with e-sign. <b>Policies, e-sign and asset handover are Release 2 in v1.0.</b></td></tr>
+    <tr><td>HR Executive Dashboard</td><td>24 (HR), 6.4, 8.4, 14, 15, 11</td><td>Present today, pending approvals, policy compliance, live team attendance, KYC and PAN review in private vault, probation reviews. <b>Documents and probation are Release 2 in v1.0.</b> Add a “Run Dec Payroll” entry point.</td></tr>
+    <tr><td>Attendance &amp; Time Tracking</td><td>6.1–6.4</td><td>Event log (“Immutable”) matches the event-based engine; Request Correction matches 6.4. Summary tiles: total work, break duration, on-time rate. Define each metric precisely (see Open decisions).</td></tr>
+    <tr><td>Employee Directory</td><td>5.1, 5.2</td><td>Department filter chips, detail panel with Overview, Salary, Documents, Letters tabs. Salary and Letters tabs need field-level permission and Release 2 letters. The “Import CSV” button belongs to Release 1.</td></tr>
+  </table>
+  <div class="note"><b>Recommendation:</b> either move a thin version of Policies (publish and acknowledge), Documents vault and Probation reminders into Release 1, or hide those widgets until Release 2 so the first release matches what is built.</div>
+  <div class="note warn"><b>Design fixes before build:</b> broken avatar image in the directory (use initials fallback); “On Leave” and “Mandatory” share the same lavender pill (give leave its own tone); icon-only left rail has no labels (add tooltips and an expandable labelled rail so the 17 navigation items fit); check text contrast on pink and orange tiles.</div>
+</section>
+
+<section id="rel">
+  <h2>Releases and acceptance <span class="chg">CHANGED</span></h2>
+  <h3>Revised delivery plan</h3>
+  <table>
+    <tr><th>Release</th><th>Scope</th></tr>
+    <tr><td>0 · Foundations</td><td>Brand tokens and component library, design system in shadcn/ui, tenancy and RLS, CI, environments, audit log, notification skeleton</td></tr>
+    <tr><td>1 · Core HRMS + launch site</td><td>Authentication, tenant setup, roles, employee directory and profiles, attendance, shifts, leave, holidays, basic payroll and payslips, self-service, basic reports, data import (D14), DPDP basics (D2), India statutory defaults (D1), <b>marketing website with pricing, trial signup and lead capture</b>, <b>platform console v1 (companies, plans, manual billing, leads)</b></td></tr>
+    <tr><td>2 · Employee lifecycle</td><td>Documents, policies, letters, onboarding, probation, claims, assets, helpdesk, advanced approvals, announcements, org chart, WFH requests, loans, tenant branding, PWA polish, <b>website CMS</b>, help centre</td></tr>
+    <tr><td>3 · Growth</td><td>Performance, recruitment, exit and settlement, advanced reports, custom fields, workflow builder, timesheets, careers page tied to ATS</td></tr>
+    <tr><td>4 · Commercial scale</td><td>Automated subscription billing with GST, advanced platform console, public API and webhooks, SSO, integrations, advanced analytics, AI-assisted HR operations, status page</td></tr>
+    <tr><td>5 · Enterprise</td><td>Biometric integrations, location-based attendance, advanced compliance automation, enterprise integrations, advanced multi-company features, custom domains, regional languages</td></tr>
+  </table>
+  <h3>First production release acceptance criteria</h3>
+  <p>All 20 criteria from v1.0 stand: (1) register and configure a workspace; (2) invite employees; (3) secure employee login; (4) HR manages records; (5) check in, multiple breaks, check out; (6) attendance survives refresh and retries; (7) configure shifts; (8) apply for leave; (9) manager approves; (10) approval updates balance; (11) run monthly payroll; (12) manual adjustments with audit; (13) payslips generated and downloaded; (14) payment status independent; (15) employees see own documents and payslips; (16) publish policies and track acknowledgements; (17) no access outside permissions; (18) tenant isolation tested; (19) audit logs for important changes; (20) a second test company works with no leakage.</p>
+  <p><b>Added criteria:</b> <span class="new">NEW</span></p>
+  <ol start="21">
+    <li>A visitor can find pricing, start a trial and reach the setup wizard without human help.</li>
+    <li>Leads from website forms appear in the console with source details.</li>
+    <li>The Platform Owner can create a plan, assign it to a company, change seat limits and suspend a company.</li>
+    <li>Platform staff cannot read tenant employee data without an approved, logged support session.</li>
+    <li>UI uses the brand tokens only; no hard-coded colours; passes WCAG 2.2 AA checks on core screens.</li>
+    <li>Data import of 15 employees from CSV with error reporting works end to end.</li>
+    <li>A data-subject request (export and erasure of one employee) can be fulfilled and is logged.</li>
+    <li>Backup restore is tested in staging and meets the RPO and RTO targets.</li>
+  </ol>
+</section>
+
+<section id="open">
+  <h2>Open decisions for you</h2>
+  <ol>
+    <li><b>Product and domain names:</b> confirm “DeploriX Flow” and the domain for the marketing site.</li>
+    <li><b>Brand source:</b> do you have the original logo file, Figma file and font choice? I approximated colours and fonts from screenshots.</li>
+    <li><b>Release placement:</b> keep Policies, Documents and Probation in Release 2, or pull a thin version into Release 1 to match the screens?</li>
+    <li><b>Pricing model:</b> per employee per month, tiered plans, or both; trial length and seat cap.</li>
+    <li><b>Metric definitions:</b> on-time rate, total work month-to-date, present today (counts approved leave and holidays?), policy compliance percentage.</li>
+    <li><b>Statutory scope for Release 1:</b> which of PF, ESI, PT, TDS must be calculated automatically, and which states for Professional Tax.</li>
+    <li><b>Website content ownership:</b> who writes copy and case studies; do you need Hindi or other languages at launch?</li>
+    <li><b>Hosting region:</b> data residency in India for customer data?</li>
+    <li><b>E-signature provider</b> and <b>billing provider</b> (Razorpay is assumed).</li>
+    <li><b>Mobile:</b> is a PWA enough, or is a native app on the roadmap?</li>
+  </ol>
+  <p class="mono">DeploriX Flow · Master PRD &amp; Brand Kit · v1.1 · Prepared 4 Dec 2026</p>
+</section>
+</main>
+</div>
+</body>
+</html>

@@ -15,13 +15,13 @@ import { readFromPrivateVault, saveToPrivateVault } from "@/lib/security/vault";
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "deplorix-unit-"));
 
-beforeEach(() => {
+beforeEach(async () => {
   closeDb();
   const dbPath = path.join(tmpRoot, `unit-${Date.now()}-${Math.random().toString(36).slice(2)}.db`);
   process.env.DEPLORIX_DB_PATH = dbPath;
   process.env.DEPLORIX_VAULT_DIR = path.join(tmpRoot, "vault");
-  getDb();
-  ensureSeeded();
+  await getDb();
+  await ensureSeeded();
 });
 
 afterAll(() => {
@@ -82,14 +82,14 @@ describe("Security & Cryptography Primitives", () => {
 });
 
 describe("Event-Sourced Attendance Engine", () => {
-  it("enforces state machine transitions, idempotency keys, and multiple breaks", () => {
-    const date = "2026-12-05";
+  it("enforces state machine transitions, idempotency keys, and multiple breaks", async () => {
+    const date = "2026-01-15";
     const t0 = `${date}T05:30:00.000Z`;
     const t1 = `${date}T08:30:00.000Z`;
     const t2 = `${date}T09:30:00.000Z`;
     const t3 = `${date}T14:30:00.000Z`;
 
-    const ci = recordAttendancePunch({
+    const ci = await recordAttendancePunch({
       tenantId: "ten_deplorix",
       employeeId: "emp_006",
       actorUserId: "usr_emp_006",
@@ -103,7 +103,7 @@ describe("Event-Sourced Attendance Engine", () => {
     expect(ci.summary.state).toBe("WORKING");
 
     // Retry with same idempotencyKey should return created: false without duplicating
-    const retry = recordAttendancePunch({
+    const retry = await recordAttendancePunch({
       tenantId: "ten_deplorix",
       employeeId: "emp_006",
       actorUserId: "usr_emp_006",
@@ -116,7 +116,7 @@ describe("Event-Sourced Attendance Engine", () => {
     expect(retry.created).toBe(false);
 
     // Duplicate check-in with new key must throw
-    expect(() =>
+    await expect(
       recordAttendancePunch({
         tenantId: "ten_deplorix",
         employeeId: "emp_006",
@@ -127,9 +127,9 @@ describe("Event-Sourced Attendance Engine", () => {
         workDate: date,
         occurredAt: t0,
       })
-    ).toThrow();
+    ).rejects.toThrow();
 
-    recordAttendancePunch({
+    await recordAttendancePunch({
       tenantId: "ten_deplorix",
       employeeId: "emp_006",
       actorUserId: "usr_emp_006",
@@ -139,7 +139,7 @@ describe("Event-Sourced Attendance Engine", () => {
       workDate: date,
       occurredAt: t1,
     });
-    recordAttendancePunch({
+    await recordAttendancePunch({
       tenantId: "ten_deplorix",
       employeeId: "emp_006",
       actorUserId: "usr_emp_006",
@@ -149,7 +149,7 @@ describe("Event-Sourced Attendance Engine", () => {
       workDate: date,
       occurredAt: t2,
     });
-    const co = recordAttendancePunch({
+    const co = await recordAttendancePunch({
       tenantId: "ten_deplorix",
       employeeId: "emp_006",
       actorUserId: "usr_emp_006",
@@ -207,8 +207,8 @@ describe("India Statutory Payroll Engine", () => {
     expect(esiEligible.tds).toBe(0);
   });
 
-  it("enforces payroll state locking and audited reopening", () => {
-    const res = runOrRecalculatePayroll({
+  it("enforces payroll state locking and audited reopening", async () => {
+    const res = await runOrRecalculatePayroll({
       tenantId: "ten_deplorix",
       periodMonth: "2026-12",
       actorUserId: "usr_emp_003",
@@ -216,33 +216,33 @@ describe("India Statutory Payroll Engine", () => {
     });
     expect(res.employeeCount).toBe(15);
 
-    transitionPayrollRun({
+    await transitionPayrollRun({
       tenantId: "ten_deplorix",
       runId: res.runId,
       targetStatus: "APPROVED",
-      actorUserId: "usr_emp_001",
-      actorRole: "SUPER_ADMIN",
+      actorUserId: "usr_emp_002",
+      actorRole: "HR_ADMIN",
     });
-    transitionPayrollRun({
+    await transitionPayrollRun({
       tenantId: "ten_deplorix",
       runId: res.runId,
       targetStatus: "LOCKED",
-      actorUserId: "usr_emp_003",
-      actorRole: "PAYROLL_ADMIN",
+      actorUserId: "usr_emp_002",
+      actorRole: "HR_ADMIN",
     });
 
     // Recalculating locked run must throw
-    expect(() =>
+    await expect(
       runOrRecalculatePayroll({
         tenantId: "ten_deplorix",
         periodMonth: "2026-12",
         actorUserId: "usr_emp_003",
         actorRole: "PAYROLL_ADMIN",
       })
-    ).toThrow();
+    ).rejects.toThrow();
 
     // Reopening without reason must throw
-    expect(() =>
+    await expect(
       transitionPayrollRun({
         tenantId: "ten_deplorix",
         runId: res.runId,
@@ -251,16 +251,16 @@ describe("India Statutory Payroll Engine", () => {
         actorRole: "SUPER_ADMIN",
         reason: "",
       })
-    ).toThrow();
+    ).rejects.toThrow();
 
     // Reopening with valid audit reason succeeds
-    const reopened = transitionPayrollRun({
+    const reopened = await transitionPayrollRun({
       tenantId: "ten_deplorix",
       runId: res.runId,
       targetStatus: "REOPENED",
-      actorUserId: "usr_emp_001",
-      actorRole: "SUPER_ADMIN",
-      reason: "Bonus adjustment approved by Finance",
+      actorUserId: "usr_emp_002",
+      actorRole: "HR_ADMIN",
+      reason: "Bonus adjustment approved by HR Admin",
     });
     expect(reopened.status).toBe("REOPENED");
   });

@@ -374,8 +374,8 @@ export default function EmployeeDashboardPage() {
         <div>
           <div className="flex items-center justify-between mb-2.5">
             <h2 className="text-[17px] font-semibold">Upcoming &amp; tasks</h2>
-            <Link href="/app/requests" className="text-xs text-[#6B6B7B] hover:text-[#0E0E12]">
-              All tasks
+            <Link href="/app/leave" className="text-xs text-[#6B6B7B] hover:text-[#0E0E12]">
+              Calendar
             </Link>
           </div>
 

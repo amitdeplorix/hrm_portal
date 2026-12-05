@@ -12,7 +12,7 @@ import {
 } from "@/lib/domain/attendance";
 
 export async function GET() {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("ATTENDANCE_SELF");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -21,28 +21,27 @@ export async function GET() {
     return NextResponse.json({ error: "Employee profile not linked to user" }, { status: 400 });
   }
 
-  const db = getDb();
+  const db = await getDb();
   const todayIst = getTodayIstDate();
   const monthPrefix = todayIst.slice(0, 7);
 
-  const shift = db
-    .prepare(
-      `SELECT s.name, s.start_time, s.end_time, s.grace_minutes
-       FROM employees e
-       LEFT JOIN shifts s ON s.id = e.shift_id
-       WHERE e.id = ? AND e.tenant_id = ?`
-    )
-    .get(session.employeeId, session.tenantId) as
-    | { name: string; start_time: string; end_time: string; grace_minutes: number }
-    | undefined;
+  const shift = await db.get<{ name: string; start_time: string; end_time: string; grace_minutes: number }>(
+    `SELECT s.name, s.start_time, s.end_time, s.grace_minutes
+     FROM employees e
+     LEFT JOIN shifts s ON s.id = e.shift_id
+     WHERE e.id = ? AND e.tenant_id = ?`,
+    session.employeeId,
+    session.tenantId
+  );
 
-  const allMonthEvents = db
-    .prepare(
-      `SELECT * FROM attendance_events
-       WHERE tenant_id = ? AND employee_id = ? AND substr(work_date, 1, 7) = ?
-       ORDER BY work_date DESC, occurred_at ASC`
-    )
-    .all(session.tenantId, session.employeeId, monthPrefix) as unknown as AttendanceEventRow[];
+  const allMonthEvents = await db.all<AttendanceEventRow>(
+    `SELECT * FROM attendance_events
+     WHERE tenant_id = ? AND employee_id = ? AND substr(work_date, 1, 7) = ?
+     ORDER BY work_date DESC, occurred_at ASC`,
+    session.tenantId,
+    session.employeeId,
+    monthPrefix
+  );
 
   const byDate = new Map<string, AttendanceEventRow[]>();
   for (const ev of allMonthEvents) {
@@ -101,29 +100,27 @@ export async function GET() {
 
   const avgBreakMs = completedDays > 0 ? Math.round(totalMonthBreakMs / completedDays) : 0;
   const onTimeRate = completedDays > 0 ? Math.round(((completedDays - lateDays) / completedDays) * 100) : 100;
-  // Target work hours so far in month (8h per worked day)
   const expectedWorkMs = Math.max(1, completedDays * 8 * 3600 * 1000);
   const workCompletionPct = Math.min(100, Math.round((totalMonthWorkMs / expectedWorkMs) * 100));
 
   const corrections = hasPermission(session.role, "ATTENDANCE_ADMIN")
-    ? db
-        .prepare(
-          `SELECT ac.*, e.full_name, e.employee_code
-           FROM attendance_corrections ac
-           JOIN employees e ON e.id = ac.employee_id
-           WHERE ac.tenant_id = ?
-           ORDER BY ac.created_at DESC LIMIT 20`
-        )
-        .all(session.tenantId)
-    : db
-        .prepare(
-          `SELECT ac.*, e.full_name, e.employee_code
-           FROM attendance_corrections ac
-           JOIN employees e ON e.id = ac.employee_id
-           WHERE ac.tenant_id = ? AND ac.employee_id = ?
-           ORDER BY ac.created_at DESC LIMIT 20`
-        )
-        .all(session.tenantId, session.employeeId);
+    ? await db.all(
+        `SELECT ac.*, e.full_name, e.employee_code
+         FROM attendance_corrections ac
+         JOIN employees e ON e.id = ac.employee_id
+         WHERE ac.tenant_id = ?
+         ORDER BY ac.created_at DESC LIMIT 20`,
+        session.tenantId
+      )
+    : await db.all(
+        `SELECT ac.*, e.full_name, e.employee_code
+         FROM attendance_corrections ac
+         JOIN employees e ON e.id = ac.employee_id
+         WHERE ac.tenant_id = ? AND ac.employee_id = ?
+         ORDER BY ac.created_at DESC LIMIT 20`,
+        session.tenantId,
+        session.employeeId
+      );
 
   return NextResponse.json({
     workDate: todayIst,

@@ -20,11 +20,6 @@ const manageSchema = z.discriminatedUnion("action", [
     seatLimit: z.number().int().min(1).max(10000).optional(),
   }),
   z.object({
-    action: z.literal("UPDATE_LEAD"),
-    leadId: z.string().min(2),
-    status: z.enum(["NEW", "CONTACTED", "DEMO_BOOKED", "TRIAL", "WON", "LOST"]),
-  }),
-  z.object({
     action: z.literal("CREATE_PLAN"),
     code: z.string().min(2).max(30),
     name: z.string().min(2).max(60),
@@ -44,7 +39,7 @@ const manageSchema = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requirePlatformSession();
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -52,22 +47,29 @@ export async function POST(req: NextRequest) {
   const parsed = await parseJsonBody(req, manageSchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = getDb();
+  const db = await getDb();
   const data = parsed.data;
 
   if (data.action === "UPDATE_TENANT") {
-    const existing = db.prepare(`SELECT id, status, plan_id, seat_limit FROM tenants WHERE id = ?`).get(data.tenantId);
+    const existing = await db.get(
+      `SELECT id, status, plan_id, seat_limit FROM tenants WHERE id = ?`,
+      data.tenantId
+    );
     if (!existing) return NextResponse.json({ error: "Tenant not found" }, { status: 404 });
 
-    db.prepare(
+    await db.run(
       `UPDATE tenants
        SET status = COALESCE(?, status),
            plan_id = COALESCE(?, plan_id),
            seat_limit = COALESCE(?, seat_limit)
-       WHERE id = ?`
-    ).run(data.status ?? null, data.planId ?? null, data.seatLimit ?? null, data.tenantId);
+       WHERE id = ?`,
+      data.status ?? null,
+      data.planId ?? null,
+      data.seatLimit ?? null,
+      data.tenantId
+    );
 
-    writeAuditLog({
+    await writeAuditLog({
       tenantId: data.tenantId,
       actorUserId: session.userId,
       actorRole: session.role,
@@ -80,30 +82,38 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  if (data.action === "UPDATE_LEAD") {
-    db.prepare(`UPDATE leads SET status = ? WHERE id = ?`).run(data.status, data.leadId);
-    return NextResponse.json({ ok: true });
-  }
-
   if (data.action === "CREATE_PLAN") {
     const id = newId("plan");
-    db.prepare(
+    await db.run(
       `INSERT INTO subscription_plans (id, code, name, price_per_seat_inr, base_fee_inr, max_seats, trial_days, features_json, is_active, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 14, '["Core HR","Attendance","Payroll"]', 1, ?)`
-    ).run(id, data.code.toUpperCase(), data.name, data.pricePerSeatInr, data.baseFeeInr, data.maxSeats, new Date().toISOString());
+       VALUES (?, ?, ?, ?, ?, ?, 14, '["Core HR","Attendance","Payroll"]', 1, ?)`,
+      id,
+      data.code.toUpperCase(),
+      data.name,
+      data.pricePerSeatInr,
+      data.baseFeeInr,
+      data.maxSeats,
+      new Date().toISOString()
+    );
     return NextResponse.json({ ok: true, id }, { status: 201 });
   }
 
   if (data.action === "REQUEST_IMPERSONATION") {
     const id = newId("imp");
     const now = new Date();
-    const expires = new Date(now.getTime() + 3600 * 1000).toISOString(); // 1 hour window
-    db.prepare(
+    const expires = new Date(now.getTime() + 3600 * 1000).toISOString();
+    await db.run(
       `INSERT INTO support_impersonation_sessions (id, platform_user_id, target_tenant_id, reason, status, expires_at, created_at)
-       VALUES (?, ?, ?, ?, 'PENDING', ?, ?)`
-    ).run(id, session.userId, data.tenantId, data.reason.trim(), expires, now.toISOString());
+       VALUES (?, ?, ?, ?, 'PENDING', ?, ?)`,
+      id,
+      session.userId,
+      data.tenantId,
+      data.reason.trim(),
+      expires,
+      now.toISOString()
+    );
 
-    writeAuditLog({
+    await writeAuditLog({
       tenantId: data.tenantId,
       actorUserId: session.userId,
       actorRole: session.role,
@@ -115,30 +125,32 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, id, status: "PENDING" }, { status: 201 });
   }
 
-  // ENTER_IMPERSONATION — strictly requires customer-approved APPROVED status
-  const imp = db
-    .prepare(
-      `SELECT * FROM support_impersonation_sessions
-       WHERE id = ? AND platform_user_id = ?`
-    )
-    .get(data.impersonationId, session.userId) as
-    | { id: string; target_tenant_id: string; status: string; expires_at: string }
-    | undefined;
+  const imp = await db.get<{
+    id: string;
+    target_tenant_id: string;
+    status: string;
+    expires_at: string;
+  }>(
+    `SELECT * FROM support_impersonation_sessions
+     WHERE id = ? AND platform_user_id = ?`,
+    data.impersonationId,
+    session.userId
+  );
 
   if (!imp || imp.status !== "APPROVED" || Date.now() > Date.parse(imp.expires_at)) {
     return NextResponse.json(
-      { error: "Support impersonation requires active customer Super Admin approval" },
+      { error: "Support impersonation requires active HR Admin approval" },
       { status: 403 }
     );
   }
 
-  const { rawToken, expiresAt } = createUserSession({
+  const { rawToken, expiresAt } = await createUserSession({
     userId: session.userId,
     tenantId: imp.target_tenant_id,
     impersonationSessionId: imp.id,
   });
 
-  writeAuditLog({
+  await writeAuditLog({
     tenantId: imp.target_tenant_id,
     actorUserId: session.userId,
     actorRole: session.role,

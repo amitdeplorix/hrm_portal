@@ -17,61 +17,62 @@ const applyLeaveSchema = z.object({
 });
 
 export async function GET() {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("LEAVE_SELF");
   if (!auth.ok) return auth.response;
   const { session } = auth;
 
-  const db = getDb();
-  const leaveTypes = db
-    .prepare(`SELECT id, code, name, annual_quota, paid, color_token FROM leave_types WHERE tenant_id = ?`)
-    .all(session.tenantId);
+  const db = await getDb();
+  const leaveTypes = await db.all(
+    `SELECT id, code, name, annual_quota, paid, color_token FROM leave_types WHERE tenant_id = ?`,
+    session.tenantId
+  );
 
   const balances = session.employeeId
-    ? db
-        .prepare(
-          `SELECT lb.id, lt.id AS leave_type_id, lt.code, lt.name, lt.color_token, lb.allocated, lb.used, lb.pending
-           FROM leave_balances lb
-           JOIN leave_types lt ON lt.id = lb.leave_type_id
-           WHERE lb.tenant_id = ? AND lb.employee_id = ? AND lb.year = 2026`
-        )
-        .all(session.tenantId, session.employeeId)
+    ? await db.all(
+        `SELECT lb.id, lt.id AS leave_type_id, lt.code, lt.name, lt.color_token, lb.allocated, lb.used, lb.pending
+         FROM leave_balances lb
+         JOIN leave_types lt ON lt.id = lb.leave_type_id
+         WHERE lb.tenant_id = ? AND lb.employee_id = ? AND lb.year = 2026`,
+        session.tenantId,
+        session.employeeId
+      )
     : [];
 
   const canApprove = hasPermission(session.role, "LEAVE_APPROVE");
   const requests = canApprove
-    ? db
-        .prepare(
-          `SELECT lr.*, e.full_name, e.employee_code, d.name AS department_name, lt.name AS leave_type_name, lt.code AS leave_code
-           FROM leave_requests lr
-           JOIN employees e ON e.id = lr.employee_id
-           LEFT JOIN departments d ON d.id = e.department_id
-           JOIN leave_types lt ON lt.id = lr.leave_type_id
-           WHERE lr.tenant_id = ?
-           ORDER BY lr.created_at DESC`
-        )
-        .all(session.tenantId)
-    : db
-        .prepare(
-          `SELECT lr.*, e.full_name, e.employee_code, d.name AS department_name, lt.name AS leave_type_name, lt.code AS leave_code
-           FROM leave_requests lr
-           JOIN employees e ON e.id = lr.employee_id
-           LEFT JOIN departments d ON d.id = e.department_id
-           JOIN leave_types lt ON lt.id = lr.leave_type_id
-           WHERE lr.tenant_id = ? AND lr.employee_id = ?
-           ORDER BY lr.created_at DESC`
-        )
-        .all(session.tenantId, session.employeeId ?? "");
+    ? await db.all(
+        `SELECT lr.*, e.full_name, e.employee_code, d.name AS department_name, lt.name AS leave_type_name, lt.code AS leave_code
+         FROM leave_requests lr
+         JOIN employees e ON e.id = lr.employee_id
+         LEFT JOIN departments d ON d.id = e.department_id
+         JOIN leave_types lt ON lt.id = lr.leave_type_id
+         WHERE lr.tenant_id = ?
+         ORDER BY lr.created_at DESC`,
+        session.tenantId
+      )
+    : await db.all(
+        `SELECT lr.*, e.full_name, e.employee_code, d.name AS department_name, lt.name AS leave_type_name, lt.code AS leave_code
+         FROM leave_requests lr
+         JOIN employees e ON e.id = lr.employee_id
+         LEFT JOIN departments d ON d.id = e.department_id
+         JOIN leave_types lt ON lt.id = lr.leave_type_id
+         WHERE lr.tenant_id = ? AND lr.employee_id = ?
+         ORDER BY lr.created_at DESC`,
+        session.tenantId,
+        session.employeeId ?? ""
+      );
 
-  const holidays = db
-    .prepare(`SELECT * FROM holidays WHERE tenant_id = ? ORDER BY holiday_date ASC`)
-    .all(session.tenantId);
+  const holidays = await db.all(
+    `SELECT * FROM holidays WHERE tenant_id = ? ORDER BY holiday_date ASC`,
+    session.tenantId
+  );
 
   return NextResponse.json({ leaveTypes, balances, requests, holidays, canApprove });
 }
 
 export async function POST(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("LEAVE_SELF");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -94,31 +95,31 @@ export async function POST(req: NextRequest) {
     : Math.floor((endMs - startMs) / 86400000) + 1;
 
   try {
-    const reqId = withTransaction((db) => {
-      const lt = db
-        .prepare(`SELECT id, paid, name FROM leave_types WHERE id = ? AND tenant_id = ?`)
-        .get(parsed.data.leaveTypeId, session.tenantId) as
-        | { id: string; paid: number; name: string }
-        | undefined;
+    const reqId = await withTransaction(async (db) => {
+      const lt = await db.get<{ id: string; paid: number; name: string }>(
+        `SELECT id, paid, name FROM leave_types WHERE id = ? AND tenant_id = ?`,
+        parsed.data.leaveTypeId,
+        session.tenantId
+      );
       if (!lt) throw new Error("Leave type not found");
 
-      if (lt.paid === 1) {
-        const bal = db
-          .prepare(
-            `SELECT id, allocated, used, pending FROM leave_balances
-             WHERE tenant_id = ? AND employee_id = ? AND leave_type_id = ? AND year = 2026`
-          )
-          .get(session.tenantId, session.employeeId!, lt.id) as
-          | { id: string; allocated: number; used: number; pending: number }
-          | undefined;
+      if (Number(lt.paid) === 1) {
+        const bal = await db.get<{ id: string; allocated: number; used: number; pending: number }>(
+          `SELECT id, allocated, used, pending FROM leave_balances
+           WHERE tenant_id = ? AND employee_id = ? AND leave_type_id = ? AND year = 2026`,
+          session.tenantId,
+          session.employeeId!,
+          lt.id
+        );
 
-        const available = bal ? bal.allocated - bal.used - bal.pending : 0;
+        const available = bal ? Number(bal.allocated) - Number(bal.used) - Number(bal.pending) : 0;
         if (available < daysCount) {
           throw new Error(`Insufficient ${lt.name} balance (${available} available, ${daysCount} requested)`);
         }
 
         if (bal) {
-          db.prepare(`UPDATE leave_balances SET pending = pending + ? WHERE id = ? AND tenant_id = ?`).run(
+          await db.run(
+            `UPDATE leave_balances SET pending = pending + ? WHERE id = ? AND tenant_id = ?`,
             daysCount,
             bal.id,
             session.tenantId
@@ -127,12 +128,11 @@ export async function POST(req: NextRequest) {
       }
 
       const id = newId("lr");
-      db.prepare(
+      await db.run(
         `INSERT INTO leave_requests (
           id, tenant_id, employee_id, leave_type_id, start_date, end_date,
           days_count, is_half_day, reason, status, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`
-      ).run(
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`,
         id,
         session.tenantId,
         session.employeeId!,
@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
         new Date().toISOString()
       );
 
-      writeAuditLog({
+      await writeAuditLog({
         tenantId: session.tenantId,
         actorUserId: session.userId,
         actorRole: session.role,

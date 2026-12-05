@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { signVaultToken, verifyVaultToken } from "./crypto";
@@ -18,21 +19,13 @@ export function resolveVaultRoot(): string {
   if (process.env.DEPLORIX_VAULT_DIR) {
     return path.resolve(process.env.DEPLORIX_VAULT_DIR);
   }
+  if (process.env.VERCEL || process.env.VERCEL_ENV) {
+    return path.join(os.tmpdir(), "deplorix-vault");
+  }
   return path.resolve(process.cwd(), ".vault");
 }
 
-function assertSafeKey(tenantId: string, storageKey: string): string {
-  const root = resolveVaultRoot();
-  const tenantDir = path.resolve(root, tenantId);
-  const fullPath = path.resolve(tenantDir, storageKey);
-  if (!fullPath.startsWith(tenantDir + path.sep)) {
-    throw new Error("Invalid vault storage path");
-  }
-  return fullPath;
-}
-
-export function saveToPrivateVault(params: {
-  tenantId: string;
+function prepareVaultObject(params: {
   mimeType: string;
   buffer: Buffer;
   originalName: string;
@@ -56,15 +49,34 @@ export function saveToPrivateVault(params: {
   const safeFileName =
     path.basename(params.originalName).replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || `doc${ext}`;
 
-  const destPath = assertSafeKey(params.tenantId, storageKey);
-  fs.mkdirSync(path.dirname(destPath), { recursive: true });
-  fs.writeFileSync(destPath, params.buffer);
-
   return {
     storageKey,
     sizeBytes: params.buffer.byteLength,
     safeFileName,
   };
+}
+
+function assertSafeKey(tenantId: string, storageKey: string): string {
+  const root = resolveVaultRoot();
+  const tenantDir = path.resolve(root, tenantId);
+  const fullPath = path.resolve(tenantDir, storageKey);
+  if (!fullPath.startsWith(tenantDir + path.sep)) {
+    throw new Error("Invalid vault storage path");
+  }
+  return fullPath;
+}
+
+export function saveToPrivateVault(params: {
+  tenantId: string;
+  mimeType: string;
+  buffer: Buffer;
+  originalName: string;
+}): { storageKey: string; sizeBytes: number; safeFileName: string } {
+  const prepared = prepareVaultObject(params);
+  const destPath = assertSafeKey(params.tenantId, prepared.storageKey);
+  fs.mkdirSync(path.dirname(destPath), { recursive: true });
+  fs.writeFileSync(destPath, params.buffer);
+  return prepared;
 }
 
 export function readFromPrivateVault(tenantId: string, storageKey: string): Buffer {
@@ -85,19 +97,35 @@ export async function saveToVaultAsync(params: {
   buffer: Buffer;
   originalName: string;
 }): Promise<{ storageKey: string; sizeBytes: number; safeFileName: string }> {
-  const localSaved = saveToPrivateVault(params);
   if (isSupabaseConfigured()) {
+    const prepared = prepareVaultObject(params);
     const supabase = getSupabaseAdminClient();
     const bucket = getSupabaseVaultBucket();
-    const objectPath = `${params.tenantId}/${localSaved.storageKey}`;
-    const { error } = await supabase.storage
+    const objectPath = `${params.tenantId}/${prepared.storageKey}`;
+    let { error } = await supabase.storage
       .from(bucket)
       .upload(objectPath, params.buffer, { contentType: params.mimeType, upsert: false });
+
+    if (error && error.message.toLowerCase().includes("not found")) {
+      await supabase.storage
+        .createBucket(bucket, {
+          public: false,
+          fileSizeLimit: MAX_UPLOAD_BYTES,
+          allowedMimeTypes: Array.from(ALLOWED_MIME_TYPES),
+        })
+        .catch(() => {});
+      const retry = await supabase.storage
+        .from(bucket)
+        .upload(objectPath, params.buffer, { contentType: params.mimeType, upsert: false });
+      error = retry.error;
+    }
+
     if (error) {
       throw new Error(`Supabase vault upload failed: ${error.message}`);
     }
+    return prepared;
   }
-  return localSaved;
+  return saveToPrivateVault(params);
 }
 
 export async function readFromVaultAsync(tenantId: string, storageKey: string): Promise<Buffer> {

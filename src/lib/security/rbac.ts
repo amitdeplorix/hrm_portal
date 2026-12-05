@@ -1,15 +1,6 @@
 import { maskBankAccount, maskPan } from "./crypto";
 
-export const ROLES = [
-  "PLATFORM_OWNER",
-  "SUPER_ADMIN",
-  "HR_ADMIN",
-  "PAYROLL_ADMIN",
-  "MANAGER",
-  "EMPLOYEE",
-  "FINANCE_APPROVER",
-  "AUDITOR",
-] as const;
+export const ROLES = ["PLATFORM_OWNER", "HR_ADMIN", "EMPLOYEE"] as const;
 
 export type Role = (typeof ROLES)[number];
 
@@ -39,18 +30,13 @@ export type Permission =
   | "ASSET_SELF"
   | "ASSET_ADMIN"
   | "PROBATION_REVIEW"
-  | "EXPENSE_SELF"
-  | "EXPENSE_APPROVE"
-  | "HELPDESK_SELF"
-  | "HELPDESK_ADMIN"
   | "SETTINGS_ADMIN"
   | "AUDIT_READ"
-  | "DPDP_ADMIN"
   | "PLATFORM_MANAGE";
 
 const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   PLATFORM_OWNER: ["PLATFORM_MANAGE"],
-  SUPER_ADMIN: [
+  HR_ADMIN: [
     "EMPLOYEE_DIRECTORY_READ",
     "EMPLOYEE_WRITE",
     "EMPLOYEE_SALARY_READ",
@@ -76,87 +62,8 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "ASSET_SELF",
     "ASSET_ADMIN",
     "PROBATION_REVIEW",
-    "EXPENSE_SELF",
-    "EXPENSE_APPROVE",
-    "HELPDESK_SELF",
-    "HELPDESK_ADMIN",
     "SETTINGS_ADMIN",
     "AUDIT_READ",
-    "DPDP_ADMIN",
-  ],
-  HR_ADMIN: [
-    "EMPLOYEE_DIRECTORY_READ",
-    "EMPLOYEE_WRITE",
-    "EMPLOYEE_SALARY_READ",
-    "EMPLOYEE_STATUTORY_READ",
-    "EMPLOYEE_STATUTORY_WRITE",
-    "ATTENDANCE_SELF",
-    "ATTENDANCE_TEAM_READ",
-    "ATTENDANCE_ADMIN",
-    "LEAVE_SELF",
-    "LEAVE_APPROVE",
-    "LEAVE_ADMIN",
-    "DOCUMENT_SELF",
-    "DOCUMENT_ADMIN",
-    "POLICY_READ",
-    "POLICY_WRITE",
-    "ASSET_SELF",
-    "ASSET_ADMIN",
-    "PROBATION_REVIEW",
-    "EXPENSE_SELF",
-    "HELPDESK_SELF",
-    "HELPDESK_ADMIN",
-    "AUDIT_READ",
-    "DPDP_ADMIN",
-  ],
-  PAYROLL_ADMIN: [
-    "EMPLOYEE_DIRECTORY_READ",
-    "EMPLOYEE_SALARY_READ",
-    "EMPLOYEE_SALARY_WRITE",
-    "EMPLOYEE_STATUTORY_READ",
-    "ATTENDANCE_SELF",
-    "ATTENDANCE_TEAM_READ",
-    "LEAVE_SELF",
-    "PAYROLL_READ",
-    "PAYROLL_RUN",
-    "PAYROLL_LOCK",
-    "PAYROLL_PAYMENT_WRITE",
-    "DOCUMENT_SELF",
-    "POLICY_READ",
-    "ASSET_SELF",
-    "EXPENSE_SELF",
-    "HELPDESK_SELF",
-    "AUDIT_READ",
-  ],
-  FINANCE_APPROVER: [
-    "EMPLOYEE_DIRECTORY_READ",
-    "EMPLOYEE_SALARY_READ",
-    "ATTENDANCE_SELF",
-    "LEAVE_SELF",
-    "PAYROLL_READ",
-    "PAYROLL_APPROVE",
-    "PAYROLL_PAYMENT_WRITE",
-    "DOCUMENT_SELF",
-    "POLICY_READ",
-    "ASSET_SELF",
-    "EXPENSE_SELF",
-    "EXPENSE_APPROVE",
-    "HELPDESK_SELF",
-    "AUDIT_READ",
-  ],
-  MANAGER: [
-    "EMPLOYEE_DIRECTORY_READ",
-    "ATTENDANCE_SELF",
-    "ATTENDANCE_TEAM_READ",
-    "LEAVE_SELF",
-    "LEAVE_APPROVE",
-    "DOCUMENT_SELF",
-    "POLICY_READ",
-    "ASSET_SELF",
-    "PROBATION_REVIEW",
-    "EXPENSE_SELF",
-    "EXPENSE_APPROVE",
-    "HELPDESK_SELF",
   ],
   EMPLOYEE: [
     "EMPLOYEE_DIRECTORY_READ",
@@ -165,17 +72,6 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "DOCUMENT_SELF",
     "POLICY_READ",
     "ASSET_SELF",
-    "EXPENSE_SELF",
-    "HELPDESK_SELF",
-  ],
-  AUDITOR: [
-    "EMPLOYEE_DIRECTORY_READ",
-    "EMPLOYEE_SALARY_READ",
-    "EMPLOYEE_STATUTORY_READ",
-    "ATTENDANCE_TEAM_READ",
-    "PAYROLL_READ",
-    "POLICY_READ",
-    "AUDIT_READ",
   ],
 };
 
@@ -246,7 +142,7 @@ export function sanitizeEmployeeForViewer(emp: RawEmployeeRecord, viewer: Viewer
   const isSelf = Boolean(viewer.employeeId && viewer.employeeId === emp.id);
   const canReadSalary = isSelf || hasPermission(viewer.role, "EMPLOYEE_SALARY_READ");
   const canReadStatutory = isSelf || hasPermission(viewer.role, "EMPLOYEE_STATUTORY_READ");
-  const canReadPersonal = isSelf || hasPermission(viewer.role, "EMPLOYEE_WRITE") || viewer.role === "AUDITOR";
+  const canReadPersonal = isSelf || hasPermission(viewer.role, "EMPLOYEE_WRITE");
 
   return {
     id: emp.id,

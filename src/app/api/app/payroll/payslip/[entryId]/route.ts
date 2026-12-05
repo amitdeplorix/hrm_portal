@@ -9,70 +9,68 @@ export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ entryId: string }> }
 ) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession();
   if (!auth.ok) return auth.response;
   const { session } = auth;
   const { entryId } = await context.params;
 
-  const db = getDb();
-  const row = db
-    .prepare(
-      `SELECT pe.*, pr.period_month, pr.status AS run_status,
-        t.name AS company_name, t.legal_name AS company_legal_name, t.address AS company_address, t.city AS company_city,
-        e.full_name, e.employee_code, e.joining_date,
-        d.name AS department_name, dsg.title AS designation_title,
-        b.bank_name, b.account_number,
-        st.pan, st.uan_pf
-      FROM payroll_entries pe
-      JOIN payroll_runs pr ON pr.id = pe.payroll_run_id
-      JOIN tenants t ON t.id = pe.tenant_id
-      JOIN employees e ON e.id = pe.employee_id
-      LEFT JOIN departments d ON d.id = e.department_id
-      LEFT JOIN designations dsg ON dsg.id = e.designation_id
-      LEFT JOIN employee_bank_details b ON b.employee_id = e.id AND b.tenant_id = e.tenant_id
-      LEFT JOIN employee_statutory_details st ON st.employee_id = e.id AND st.tenant_id = e.tenant_id
-      WHERE pe.id = ? AND pe.tenant_id = ?`
-    )
-    .get(entryId, session.tenantId) as
-    | {
-        id: string;
-        employee_id: string;
-        period_month: string;
-        run_status: string;
-        company_name: string;
-        company_legal_name: string;
-        company_address: string;
-        company_city: string;
-        full_name: string;
-        employee_code: string;
-        joining_date: string;
-        department_name: string | null;
-        designation_title: string | null;
-        bank_name: string | null;
-        account_number: string | null;
-        pan: string | null;
-        uan_pf: string | null;
-        paid_days: number;
-        working_days: number;
-        basic_inr: number;
-        hra_inr: number;
-        special_inr: number;
-        conveyance_inr: number;
-        bonus_inr: number;
-        reimbursement_inr: number;
-        pf_employee_inr: number;
-        esi_employee_inr: number;
-        pt_inr: number;
-        tds_inr: number;
-        other_deduction_inr: number;
-        gross_inr: number;
-        total_deductions_inr: number;
-        net_pay_inr: number;
-        payment_status: string;
-        payment_reference: string;
-      }
-    | undefined;
+  const db = await getDb();
+  const row = await db.get<{
+    id: string;
+    employee_id: string;
+    period_month: string;
+    run_status: string;
+    company_name: string;
+    company_legal_name: string;
+    company_address: string;
+    company_city: string;
+    full_name: string;
+    employee_code: string;
+    joining_date: string;
+    department_name: string | null;
+    designation_title: string | null;
+    bank_name: string | null;
+    account_number: string | null;
+    pan: string | null;
+    uan_pf: string | null;
+    paid_days: number;
+    working_days: number;
+    basic_inr: number;
+    hra_inr: number;
+    special_inr: number;
+    conveyance_inr: number;
+    bonus_inr: number;
+    reimbursement_inr: number;
+    pf_employee_inr: number;
+    esi_employee_inr: number;
+    pt_inr: number;
+    tds_inr: number;
+    other_deduction_inr: number;
+    gross_inr: number;
+    total_deductions_inr: number;
+    net_pay_inr: number;
+    payment_status: string;
+    payment_reference: string;
+  }>(
+    `SELECT pe.*, pr.period_month, pr.status AS run_status,
+      t.name AS company_name, t.legal_name AS company_legal_name, t.address AS company_address, t.city AS company_city,
+      e.full_name, e.employee_code, e.joining_date,
+      d.name AS department_name, dsg.title AS designation_title,
+      b.bank_name, b.account_number,
+      st.pan, st.uan_pf
+    FROM payroll_entries pe
+    JOIN payroll_runs pr ON pr.id = pe.payroll_run_id
+    JOIN tenants t ON t.id = pe.tenant_id
+    JOIN employees e ON e.id = pe.employee_id
+    LEFT JOIN departments d ON d.id = e.department_id
+    LEFT JOIN designations dsg ON dsg.id = e.designation_id
+    LEFT JOIN employee_bank_details b ON b.employee_id = e.id AND b.tenant_id = e.tenant_id
+    LEFT JOIN employee_statutory_details st ON st.employee_id = e.id AND st.tenant_id = e.tenant_id
+    WHERE pe.id = ? AND pe.tenant_id = ?`,
+    entryId,
+    session.tenantId
+  );
 
   if (!row) {
     return NextResponse.json({ error: "Payslip not found" }, { status: 404 });

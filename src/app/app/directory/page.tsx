@@ -51,6 +51,7 @@ export default function PeopleDirectoryPage() {
   const [employees, setEmployees] = React.useState<DirectoryEmployee[]>([]);
   const [departments, setDepartments] = React.useState<DepartmentItem[]>([]);
   const [totalCount, setTotalCount] = React.useState(0);
+  const [canManageEmployees, setCanManageEmployees] = React.useState(false);
   const [deptFilter, setDeptFilter] = React.useState("");
   const [search, setSearch] = React.useState("");
   const [selectedId, setSelectedId] = React.useState<string>("");
@@ -58,12 +59,18 @@ export default function PeopleDirectoryPage() {
   const [detailExtra, setDetailExtra] = React.useState<EmployeeDetailExtra | null>(null);
   const [showAdd, setShowAdd] = React.useState(false);
   const [showCsv, setShowCsv] = React.useState(false);
+  const [showCredsModal, setShowCredsModal] = React.useState(false);
+  const [credsForm, setCredsForm] = React.useState({ employeeCode: "", workEmail: "", newPassword: "" });
   const [msg, setMsg] = React.useState("");
   const [err, setErr] = React.useState("");
 
   const [newEmp, setNewEmp] = React.useState({
     fullName: "",
     workEmail: "",
+    employeeCode: "",
+    password: "",
+    departmentId: "",
+    role: "EMPLOYEE" as "EMPLOYEE" | "HR_ADMIN",
     designationTitle: "Software Engineer",
     joiningDate: "2026-12-04",
     annualCtcInr: 1000000,
@@ -87,10 +94,12 @@ export default function PeopleDirectoryPage() {
     if (res.ok) {
       const json = (await res.json()) as {
         totalCount: number;
+        canManageEmployees: boolean;
         departments: DepartmentItem[];
         employees: DirectoryEmployee[];
       };
       setTotalCount(json.totalCount);
+      setCanManageEmployees(Boolean(json.canManageEmployees));
       setDepartments(json.departments);
       setEmployees(json.employees);
       if (!selectedId && json.employees[0]) {
@@ -118,17 +127,60 @@ export default function PeopleDirectoryPage() {
     e.preventDefault();
     setErr("");
     setMsg("");
+    const payload = {
+      ...newEmp,
+      employeeCode: newEmp.employeeCode.trim() || undefined,
+      password: newEmp.password.trim() || undefined,
+      departmentId: newEmp.departmentId || undefined,
+    };
     const res = await fetch("/api/app/employees", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(newEmp),
+      body: JSON.stringify(payload),
     });
     const json = (await res.json()) as { error?: string; employeeCode?: string };
     if (!res.ok) {
       setErr(json.error ?? "Failed to add employee");
     } else {
       setShowAdd(false);
-      setMsg(`Added employee ${json.employeeCode}`);
+      setNewEmp({
+        fullName: "",
+        workEmail: "",
+        employeeCode: "",
+        password: "",
+        departmentId: "",
+        role: "EMPLOYEE",
+        designationTitle: "Software Engineer",
+        joiningDate: "2026-12-04",
+        annualCtcInr: 1000000,
+        lifecycleStatus: "Active",
+      });
+      setMsg(`Added employee ${json.employeeCode}. They can sign in with their email or ${json.employeeCode}.`);
+      await loadDirectory();
+    }
+  }
+
+  async function handleUpdateCredentials(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selected) return;
+    setErr("");
+    setMsg("");
+    const res = await fetch(`/api/app/employees/${selected.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        employeeCode: credsForm.employeeCode.trim() || undefined,
+        workEmail: credsForm.workEmail.trim() || undefined,
+        newPassword: credsForm.newPassword.trim() || undefined,
+      }),
+    });
+    const json = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setErr(json.error ?? "Failed to update credentials");
+    } else {
+      setShowCredsModal(false);
+      setCredsForm({ employeeCode: "", workEmail: "", newPassword: "" });
+      setMsg(`Updated login credentials for ${selected.fullName}.`);
       await loadDirectory();
     }
   }
@@ -195,20 +247,24 @@ export default function PeopleDirectoryPage() {
             placeholder="Filter by name, ID, email..."
             className="rounded-full bg-white border border-[#E4E4EC] px-4 py-2 text-xs w-56 focus:outline-none focus:border-[#0E0E12]"
           />
-          <button
-            type="button"
-            onClick={() => setShowCsv(true)}
-            className="rounded-full bg-white border border-[#E4E4EC] px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#E6E2FC]"
-          >
-            <Upload className="w-3.5 h-3.5" /> Import CSV
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowAdd(true)}
-            className="rounded-full bg-[#0E0E12] text-white px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90"
-          >
-            <UserPlus className="w-3.5 h-3.5" /> Add Employee
-          </button>
+          {canManageEmployees && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowCsv(true)}
+                className="rounded-full bg-white border border-[#E4E4EC] px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#E6E2FC]"
+              >
+                <Upload className="w-3.5 h-3.5" /> Import CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAdd(true)}
+                className="rounded-full bg-[#0E0E12] text-white px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90"
+              >
+                <UserPlus className="w-3.5 h-3.5" /> Add Employee
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -313,6 +369,10 @@ export default function PeopleDirectoryPage() {
 
             {activeTab === "Overview" && (
               <dl className="space-y-3 text-xs">
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[#6B6B7B]">Work Email</dt>
+                  <dd className="font-mono-num font-medium truncate">{selected.workEmail}</dd>
+                </div>
                 <div className="flex justify-between">
                   <dt className="text-[#6B6B7B]">Department</dt>
                   <dd className="font-medium">{selected.departmentName}</dd>
@@ -343,6 +403,24 @@ export default function PeopleDirectoryPage() {
                   <div className="flex justify-between">
                     <dt className="text-[#6B6B7B]">Bank Account</dt>
                     <dd className="font-mono-num font-medium">{selected.bank.accountNumberMasked}</dd>
+                  </div>
+                )}
+                {canManageEmployees && (
+                  <div className="pt-3 border-t border-[#E4E4EC]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCredsForm({
+                          employeeCode: selected.employeeCode,
+                          workEmail: selected.workEmail,
+                          newPassword: "",
+                        });
+                        setShowCredsModal(true);
+                      }}
+                      className="w-full rounded-full bg-[#0E0E12] text-white py-2 text-xs font-semibold hover:opacity-90"
+                    >
+                      Edit Email, Employee ID &amp; Password
+                    </button>
                   </div>
                 )}
               </dl>
@@ -429,6 +507,28 @@ export default function PeopleDirectoryPage() {
             className="bg-white rounded-[22px] border border-[#E4E4EC] p-6 w-full max-w-md space-y-3"
           >
             <h3 className="text-lg font-bold">Add New Employee</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-[#6B6B7B] mb-1">Employee ID</label>
+                <input
+                  placeholder="Auto (e.g. EMP-016)"
+                  value={newEmp.employeeCode}
+                  onChange={(e) => setNewEmp({ ...newEmp, employeeCode: e.target.value })}
+                  className="w-full rounded-xl border border-[#E4E4EC] px-3 py-2 text-xs font-mono-num"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#6B6B7B] mb-1">Role</label>
+                <select
+                  value={newEmp.role}
+                  onChange={(e) => setNewEmp({ ...newEmp, role: e.target.value as "EMPLOYEE" | "HR_ADMIN" })}
+                  className="w-full rounded-xl border border-[#E4E4EC] px-3 py-2 text-xs bg-white"
+                >
+                  <option value="EMPLOYEE">Employee</option>
+                  <option value="HR_ADMIN">HR Admin</option>
+                </select>
+              </div>
+            </div>
             <input
               required
               placeholder="Full Name"
@@ -439,18 +539,46 @@ export default function PeopleDirectoryPage() {
             <input
               required
               type="email"
-              placeholder="Work Email"
+              placeholder="Work Email (Login ID)"
               value={newEmp.workEmail}
               onChange={(e) => setNewEmp({ ...newEmp, workEmail: e.target.value })}
               className="w-full rounded-xl border border-[#E4E4EC] px-3 py-2 text-xs"
             />
-            <input
-              required
-              placeholder="Designation"
-              value={newEmp.designationTitle}
-              onChange={(e) => setNewEmp({ ...newEmp, designationTitle: e.target.value })}
-              className="w-full rounded-xl border border-[#E4E4EC] px-3 py-2 text-xs"
-            />
+            <div>
+              <label className="block text-[11px] font-medium text-[#6B6B7B] mb-1">
+                Initial Login Password (min 8 characters)
+              </label>
+              <input
+                required
+                minLength={8}
+                type="text"
+                placeholder="Set password for employee login"
+                value={newEmp.password}
+                onChange={(e) => setNewEmp({ ...newEmp, password: e.target.value })}
+                className="w-full rounded-xl border border-[#E4E4EC] px-3 py-2 text-xs font-mono-num"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <select
+                value={newEmp.departmentId}
+                onChange={(e) => setNewEmp({ ...newEmp, departmentId: e.target.value })}
+                className="w-full rounded-xl border border-[#E4E4EC] px-3 py-2 text-xs bg-white"
+              >
+                <option value="">Default Department</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                required
+                placeholder="Designation"
+                value={newEmp.designationTitle}
+                onChange={(e) => setNewEmp({ ...newEmp, designationTitle: e.target.value })}
+                className="w-full rounded-xl border border-[#E4E4EC] px-3 py-2 text-xs"
+              />
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <input
                 type="date"
@@ -478,6 +606,63 @@ export default function PeopleDirectoryPage() {
               </button>
               <button type="submit" className="rounded-full bg-[#0E0E12] text-white px-5 py-2 text-xs font-semibold">
                 Create Employee
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Set / Reset Employee ID & Password Modal */}
+      {showCredsModal && selected && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+          <form
+            onSubmit={handleUpdateCredentials}
+            className="bg-white rounded-[22px] border border-[#E4E4EC] p-6 w-full max-w-md space-y-3.5"
+          >
+            <h3 className="text-lg font-bold">Credentials · {selected.fullName}</h3>
+            <p className="text-xs text-[#6B6B7B]">
+              Update Login Email, Employee ID, or reset password (active sessions will be revoked on password change).
+            </p>
+            <div>
+              <label className="block text-xs font-medium mb-1">Work Email (Login Email)</label>
+              <input
+                required
+                type="email"
+                value={credsForm.workEmail}
+                onChange={(e) => setCredsForm({ ...credsForm, workEmail: e.target.value })}
+                className="w-full rounded-xl border border-[#E4E4EC] px-3 py-2 text-xs font-mono-num"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">Employee ID</label>
+              <input
+                required
+                value={credsForm.employeeCode}
+                onChange={(e) => setCredsForm({ ...credsForm, employeeCode: e.target.value })}
+                className="w-full rounded-xl border border-[#E4E4EC] px-3 py-2 text-xs font-mono-num"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">New Password (leave blank to keep current)</label>
+              <input
+                minLength={8}
+                type="text"
+                placeholder="Min 8 characters"
+                value={credsForm.newPassword}
+                onChange={(e) => setCredsForm({ ...credsForm, newPassword: e.target.value })}
+                className="w-full rounded-xl border border-[#E4E4EC] px-3 py-2 text-xs font-mono-num"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowCredsModal(false)}
+                className="rounded-full border border-[#E4E4EC] px-4 py-2 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button type="submit" className="rounded-full bg-[#0E0E12] text-white px-5 py-2 text-xs font-semibold">
+                Save Credentials
               </button>
             </div>
           </form>

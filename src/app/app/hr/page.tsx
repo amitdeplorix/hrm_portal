@@ -34,29 +34,63 @@ interface HrPulse {
   }>;
 }
 
+interface ProbationItem {
+  id: string;
+  employee_code: string;
+  full_name: string;
+  department_name: string;
+  scheduled_date: string;
+  outcome: string;
+}
+
 export default function HrExecutiveDashboardPage() {
   const [pulse, setPulse] = React.useState<HrPulse | null>(null);
   const [tenantName, setTenantName] = React.useState("DEPLORIX TECH");
   const [showAll, setShowAll] = React.useState(false);
   const [denied, setDenied] = React.useState(false);
+  const [probationModal, setProbationModal] = React.useState(false);
+  const [probations, setProbations] = React.useState<ProbationItem[]>([]);
+  const [msg, setMsg] = React.useState("");
+
+  async function loadAll() {
+    const res = await fetch("/api/app/dashboard", { cache: "no-store" });
+    if (res.ok) {
+      const json = (await res.json()) as {
+        session: { tenantName: string | null };
+        hrPulse: HrPulse | null;
+      };
+      if (!json.hrPulse) {
+        setDenied(true);
+        return;
+      }
+      setPulse(json.hrPulse);
+      if (json.session.tenantName) setTenantName(json.session.tenantName.toUpperCase());
+    }
+    const cRes = await fetch("/api/app/compliance", { cache: "no-store" });
+    if (cRes.ok) {
+      const cJson = (await cRes.json()) as { probationReviews: ProbationItem[] };
+      setProbations(cJson.probationReviews ?? []);
+    }
+  }
 
   React.useEffect(() => {
-    (async () => {
-      const res = await fetch("/api/app/dashboard", { cache: "no-store" });
-      if (res.ok) {
-        const json = (await res.json()) as {
-          session: { tenantName: string | null };
-          hrPulse: HrPulse | null;
-        };
-        if (!json.hrPulse) {
-          setDenied(true);
-          return;
-        }
-        setPulse(json.hrPulse);
-        if (json.session.tenantName) setTenantName(json.session.tenantName.toUpperCase());
-      }
-    })();
+    void loadAll();
   }, []);
+
+  async function decideProbation(id: string, outcome: "CONFIRMED" | "EXTENDED") {
+    const res = await fetch(`/api/app/probation/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        outcome,
+        feedback: outcome === "CONFIRMED" ? "Strong delivery and team ownership." : "Extended by 60 days for review.",
+      }),
+    });
+    if (res.ok) {
+      setMsg(`Probation ${outcome.toLowerCase()} and confirmation letter generated.`);
+      await loadAll();
+    }
+  }
 
   function exportCsv() {
     if (!pulse) return;
@@ -78,9 +112,9 @@ export default function HrExecutiveDashboardPage() {
   if (denied) {
     return (
       <div className="bg-white rounded-[22px] border border-[#E4E4EC] p-8 mt-4 text-center">
-        <h1 className="text-lg font-bold">HR Executive Pulse Restricted</h1>
+        <h1 className="text-lg font-bold">HR Admin Access Only</h1>
         <p className="text-xs text-[#6B6B7B] mt-1">
-          Your role does not have team attendance or HR administration permissions.
+          Switch to an HR Admin account to view organization pulse and approvals.
         </p>
         <Link
           href="/app"
@@ -101,6 +135,10 @@ export default function HrExecutiveDashboardPage() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-6 pt-3">
       <div className="space-y-6 min-w-0">
+        {msg && (
+          <div className="rounded-2xl bg-[#D3F6E0] text-[#1E7A47] px-4 py-2.5 text-xs font-medium">{msg}</div>
+        )}
+
         {/* Lavender Hero Card */}
         <section className="bg-[#BBB2F7] rounded-[22px] p-6 flex items-center justify-between gap-4">
           <div className="min-w-0">
@@ -182,7 +220,7 @@ export default function HrExecutiveDashboardPage() {
                   <div className="h-full bg-[#0E0E12] rounded-full" style={{ width: "45%" }} />
                 </div>
                 <div className="flex justify-between text-xs mt-2">
-                  <span>Leave &amp; Claims</span>
+                  <span>Leave &amp; Regularisation</span>
                   <span className="font-mono-num font-semibold">{pulse.pendingApprovals} Queued</span>
                 </div>
               </div>
@@ -263,7 +301,7 @@ export default function HrExecutiveDashboardPage() {
           <div className="flex items-center justify-between mb-2.5">
             <h2 className="text-[17px] font-semibold">HR action queue</h2>
             <Link href="/app/policies" className="text-xs text-[#6B6B7B] hover:text-[#0E0E12]">
-              Queue
+              Vault
             </Link>
           </div>
 
@@ -305,17 +343,74 @@ export default function HrExecutiveDashboardPage() {
               </p>
               <div className="mt-3 flex items-center justify-between">
                 <span className="text-[11px] text-[#6B6B7B]">Reminder Active</span>
-                <Link
-                  href="/app/requests"
+                <button
+                  type="button"
+                  onClick={() => setProbationModal(true)}
                   className="rounded-full bg-[#0E0E12] text-white px-4 py-1.5 text-xs font-semibold"
                 >
                   Start Review
-                </Link>
+                </button>
               </div>
             </div>
           </div>
         </div>
       </aside>
+
+      {/* Probation Review Modal */}
+      {probationModal && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-[22px] border border-[#E4E4EC] p-6 w-full max-w-lg space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold">Probation &amp; Confirmation Reviews</h3>
+              <button
+                type="button"
+                onClick={() => setProbationModal(false)}
+                className="text-xs text-[#6B6B7B] hover:text-[#0E0E12]"
+              >
+                Close
+              </button>
+            </div>
+            <div className="space-y-2.5 max-h-80 overflow-y-auto">
+              {probations.map((pr) => (
+                <div
+                  key={pr.id}
+                  className="rounded-2xl bg-[#F9F9FC] border border-[#E4E4EC] p-4 flex flex-wrap items-center justify-between gap-3 text-xs"
+                >
+                  <div>
+                    <div className="font-semibold">
+                      {pr.full_name} ({pr.employee_code})
+                    </div>
+                    <div className="text-[#6B6B7B] font-mono-num text-[11px]">
+                      {pr.department_name} · Scheduled {pr.scheduled_date}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <StatusPill tone={statusToTone(pr.outcome)}>{pr.outcome}</StatusPill>
+                    {pr.outcome === "PENDING" && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void decideProbation(pr.id, "CONFIRMED")}
+                          className="rounded-full bg-[#0E0E12] text-white px-3 py-1 text-[11px] font-semibold"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void decideProbation(pr.id, "EXTENDED")}
+                          className="rounded-full border border-[#E4E4EC] px-3 py-1 text-[11px] font-semibold"
+                        >
+                          Extend
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb, withTransaction } from "@/db/client";
+import { withTransaction } from "@/db/client";
 import { ensureSeeded } from "@/db/seed";
 import { parseJsonBody } from "@/lib/http";
 import { requireTenantSession } from "@/lib/security/auth";
@@ -16,7 +16,7 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("ATTENDANCE_ADMIN");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -26,19 +26,15 @@ export async function PATCH(
   if (!parsed.ok) return parsed.response;
 
   try {
-    withTransaction((db) => {
-      const row = db
-        .prepare(`SELECT * FROM attendance_corrections WHERE id = ? AND tenant_id = ?`)
-        .get(id, session.tenantId) as
-        | {
-            id: string;
-            employee_id: string;
-            work_date: string;
-            requested_check_in: string;
-            requested_check_out: string;
-            status: string;
-          }
-        | undefined;
+    await withTransaction(async (db) => {
+      const row = await db.get<{
+        id: string;
+        employee_id: string;
+        work_date: string;
+        requested_check_in: string;
+        requested_check_out: string;
+        status: string;
+      }>(`SELECT * FROM attendance_corrections WHERE id = ? AND tenant_id = ?`, id, session.tenantId);
 
       if (!row) {
         throw new Error("NOT_FOUND");
@@ -48,19 +44,24 @@ export async function PATCH(
       }
 
       const now = new Date().toISOString();
-      db.prepare(
+      await db.run(
         `UPDATE attendance_corrections
          SET status = ?, reviewed_by_user_id = ?, review_note = ?, reviewed_at = ?
-         WHERE id = ? AND tenant_id = ?`
-      ).run(parsed.data.decision, session.userId, parsed.data.reviewNote, now, id, session.tenantId);
+         WHERE id = ? AND tenant_id = ?`,
+        parsed.data.decision,
+        session.userId,
+        parsed.data.reviewNote,
+        now,
+        id,
+        session.tenantId
+      );
 
       if (parsed.data.decision === "APPROVED") {
-        db.prepare(
+        await db.run(
           `INSERT INTO attendance_events (
             id, tenant_id, employee_id, work_date, event_type, occurred_at,
             source, idempotency_key, actor_user_id, note, created_at
-          ) VALUES (?, ?, ?, ?, 'APPROVED_REGULARISATION', ?, 'HR_CORRECTION', ?, ?, ?, ?)`
-        ).run(
+          ) VALUES (?, ?, ?, ?, 'APPROVED_REGULARISATION', ?, 'HR_CORRECTION', ?, ?, ?, ?)`,
           newId("att"),
           session.tenantId,
           row.employee_id,
@@ -73,7 +74,7 @@ export async function PATCH(
         );
       }
 
-      writeAuditLog({
+      await writeAuditLog({
         tenantId: session.tenantId,
         actorUserId: session.userId,
         actorRole: session.role,

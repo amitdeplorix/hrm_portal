@@ -25,7 +25,6 @@ export interface AttendanceEventRow {
 }
 
 export function getTodayIstDate(): string {
-  // Returns YYYY-MM-DD in Asia/Kolkata
   const fmt = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
     year: "numeric",
@@ -92,14 +91,7 @@ export function computeDailyAttendance(
   let breakSegmentStartMs: number | null = null;
   let breakCount = 0;
 
-  const timeline: Array<{
-    id: string;
-    label: string;
-    eventType: AttendanceEventType;
-    occurredAt: string;
-    displayTime: string;
-    dotColor: "ink" | "orange" | "lavender" | "green";
-  }> = [];
+  const timeline: DailyAttendanceSummary["timeline"] = [];
 
   for (const ev of sorted) {
     const t = Date.parse(ev.occurred_at);
@@ -185,7 +177,6 @@ export function computeDailyAttendance(
     liveBreakMs += Math.max(0, nowMs - breakSegmentStartMs);
   }
 
-  // Determine late arrival relative to shift start in IST
   let isLate = false;
   if (firstCheckIn) {
     const istParts = new Intl.DateTimeFormat("en-GB", {
@@ -217,7 +208,7 @@ export function computeDailyAttendance(
   };
 }
 
-export function recordAttendancePunch(params: {
+export async function recordAttendancePunch(params: {
   tenantId: string;
   employeeId: string;
   actorUserId: string;
@@ -228,30 +219,31 @@ export function recordAttendancePunch(params: {
   occurredAt?: string;
   source?: string;
   note?: string;
-}): {
+}): Promise<{
   created: boolean;
   event: AttendanceEventRow;
-  summary: ReturnType<typeof computeDailyAttendance>;
-} {
-  const db = getDb();
+  summary: DailyAttendanceSummary;
+}> {
+  const db = await getDb();
   const workDate = params.workDate ?? getTodayIstDate();
   const occurredAt = params.occurredAt ?? new Date().toISOString();
 
-  // Check idempotency key first
-  const existing = db
-    .prepare(
-      `SELECT * FROM attendance_events
-       WHERE tenant_id = ? AND employee_id = ? AND idempotency_key = ?`
-    )
-    .get(params.tenantId, params.employeeId, params.idempotencyKey) as AttendanceEventRow | undefined;
+  const existing = await db.get<AttendanceEventRow>(
+    `SELECT * FROM attendance_events
+     WHERE tenant_id = ? AND employee_id = ? AND idempotency_key = ?`,
+    params.tenantId,
+    params.employeeId,
+    params.idempotencyKey
+  );
 
-  const dayEvents = db
-    .prepare(
-      `SELECT * FROM attendance_events
-       WHERE tenant_id = ? AND employee_id = ? AND work_date = ?
-       ORDER BY occurred_at ASC`
-    )
-    .all(params.tenantId, params.employeeId, workDate) as unknown as AttendanceEventRow[];
+  const dayEvents = await db.all<AttendanceEventRow>(
+    `SELECT * FROM attendance_events
+     WHERE tenant_id = ? AND employee_id = ? AND work_date = ?
+     ORDER BY occurred_at ASC`,
+    params.tenantId,
+    params.employeeId,
+    workDate
+  );
 
   if (existing) {
     return {
@@ -263,7 +255,6 @@ export function recordAttendancePunch(params: {
 
   const current = computeDailyAttendance(dayEvents);
 
-  // Strict state machine validation
   if (params.eventType === "CHECK_IN") {
     if (current.state !== "NOT_STARTED") {
       throw new Error(`Cannot CHECK_IN while in state ${current.state}`);
@@ -283,12 +274,11 @@ export function recordAttendancePunch(params: {
   }
 
   const id = newId("att");
-  db.prepare(
+  await db.run(
     `INSERT INTO attendance_events (
       id, tenant_id, employee_id, work_date, event_type, occurred_at,
       source, idempotency_key, actor_user_id, note, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     params.tenantId,
     params.employeeId,
@@ -302,15 +292,16 @@ export function recordAttendancePunch(params: {
     new Date().toISOString()
   );
 
-  const updatedEvents = db
-    .prepare(
-      `SELECT * FROM attendance_events
-       WHERE tenant_id = ? AND employee_id = ? AND work_date = ?
-       ORDER BY occurred_at ASC`
-    )
-    .all(params.tenantId, params.employeeId, workDate) as unknown as AttendanceEventRow[];
+  const updatedEvents = await db.all<AttendanceEventRow>(
+    `SELECT * FROM attendance_events
+     WHERE tenant_id = ? AND employee_id = ? AND work_date = ?
+     ORDER BY occurred_at ASC`,
+    params.tenantId,
+    params.employeeId,
+    workDate
+  );
 
-  writeAuditLog({
+  await writeAuditLog({
     tenantId: params.tenantId,
     actorUserId: params.actorUserId,
     actorRole: params.actorRole,

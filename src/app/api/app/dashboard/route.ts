@@ -12,14 +12,13 @@ import {
 } from "@/lib/domain/attendance";
 
 export async function GET() {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession();
   if (!auth.ok) return auth.response;
   const { session } = auth;
-  const db = getDb();
+  const db = await getDb();
   const todayIst = getTodayIstDate();
 
-  // Employee self attendance & dashboard cards
   let selfAttendance = null;
   let leaveBalances: Array<{
     code: string;
@@ -46,31 +45,30 @@ export async function GET() {
   }> = [];
 
   if (session.employeeId) {
-    const empRow = db
-      .prepare(
-        `SELECT e.employee_code, e.full_name, s.name AS shift_name, s.start_time, s.end_time, s.grace_minutes
-         FROM employees e
-         LEFT JOIN shifts s ON s.id = e.shift_id
-         WHERE e.id = ? AND e.tenant_id = ?`
-      )
-      .get(session.employeeId, session.tenantId) as
-      | {
-          employee_code: string;
-          full_name: string;
-          shift_name: string | null;
-          start_time: string | null;
-          end_time: string | null;
-          grace_minutes: number | null;
-        }
-      | undefined;
+    const empRow = await db.get<{
+      employee_code: string;
+      full_name: string;
+      shift_name: string | null;
+      start_time: string | null;
+      end_time: string | null;
+      grace_minutes: number | null;
+    }>(
+      `SELECT e.employee_code, e.full_name, s.name AS shift_name, s.start_time, s.end_time, s.grace_minutes
+       FROM employees e
+       LEFT JOIN shifts s ON s.id = e.shift_id
+       WHERE e.id = ? AND e.tenant_id = ?`,
+      session.employeeId,
+      session.tenantId
+    );
 
-    const todayEvents = db
-      .prepare(
-        `SELECT * FROM attendance_events
-         WHERE tenant_id = ? AND employee_id = ? AND work_date = ?
-         ORDER BY occurred_at ASC`
-      )
-      .all(session.tenantId, session.employeeId, todayIst) as unknown as AttendanceEventRow[];
+    const todayEvents = await db.all<AttendanceEventRow>(
+      `SELECT * FROM attendance_events
+       WHERE tenant_id = ? AND employee_id = ? AND work_date = ?
+       ORDER BY occurred_at ASC`,
+      session.tenantId,
+      session.employeeId,
+      todayIst
+    );
 
     const computed = computeDailyAttendance(
       todayEvents,
@@ -96,66 +94,69 @@ export async function GET() {
       timeline: computed.timeline,
     };
 
-    const balances = db
-      .prepare(
-        `SELECT lt.code, lt.name, lt.color_token, lb.allocated, lb.used
-         FROM leave_balances lb
-         JOIN leave_types lt ON lt.id = lb.leave_type_id
-         WHERE lb.tenant_id = ? AND lb.employee_id = ? AND lb.year = 2026 AND lt.paid = 1
-         ORDER BY lt.code ASC`
-      )
-      .all(session.tenantId, session.employeeId) as Array<{
+    const balances = await db.all<{
       code: string;
       name: string;
       color_token: string;
       allocated: number;
       used: number;
-    }>;
+    }>(
+      `SELECT lt.code, lt.name, lt.color_token, lb.allocated, lb.used
+       FROM leave_balances lb
+       JOIN leave_types lt ON lt.id = lb.leave_type_id
+       WHERE lb.tenant_id = ? AND lb.employee_id = ? AND lb.year = 2026 AND lt.paid = 1
+       ORDER BY lt.code ASC`,
+      session.tenantId,
+      session.employeeId
+    );
 
     leaveBalances = balances.map((b) => ({
       code: b.code,
       name: b.name,
       colorToken: b.color_token,
-      allocated: b.allocated,
-      used: b.used,
-      available: Math.max(0, b.allocated - b.used),
+      allocated: Number(b.allocated),
+      used: Number(b.used),
+      available: Math.max(0, Number(b.allocated) - Number(b.used)),
     }));
 
-    const pols = db
-      .prepare(
-        `SELECT p.id, p.title, p.due_date, p.is_mandatory,
-           (SELECT COUNT(*) FROM policy_acknowledgements pa WHERE pa.policy_id = p.id AND pa.employee_id = ?) AS ack_cnt
-         FROM policies p
-         WHERE p.tenant_id = ?
-         ORDER BY p.published_at DESC`
-      )
-      .all(session.employeeId, session.tenantId) as Array<{
+    const pols = await db.all<{
       id: string;
       title: string;
       due_date: string;
       is_mandatory: number;
       ack_cnt: number;
-    }>;
+    }>(
+      `SELECT p.id, p.title, p.due_date, p.is_mandatory,
+         (SELECT COUNT(*) FROM policy_acknowledgements pa WHERE pa.policy_id = p.id AND pa.employee_id = ?) AS ack_cnt
+       FROM policies p
+       WHERE p.tenant_id = ?
+       ORDER BY p.published_at DESC`,
+      session.employeeId,
+      session.tenantId
+    );
     pendingPolicies = pols
-      .filter((p) => p.ack_cnt === 0)
+      .filter((p) => Number(p.ack_cnt) === 0)
       .map((p) => ({
         id: p.id,
         title: p.title,
         dueDate: p.due_date,
-        isMandatory: p.is_mandatory === 1,
+        isMandatory: Number(p.is_mandatory) === 1,
       }));
 
-    const slip = db
-      .prepare(
-        `SELECT pe.id AS entry_id, pr.period_month, pe.net_pay_inr, pe.payment_status
-         FROM payroll_entries pe
-         JOIN payroll_runs pr ON pr.id = pe.payroll_run_id
-         WHERE pe.tenant_id = ? AND pe.employee_id = ? AND pr.status IN ('LOCKED', 'PAID')
-         ORDER BY pr.period_month DESC LIMIT 1`
-      )
-      .get(session.tenantId, session.employeeId) as
-      | { entry_id: string; period_month: string; net_pay_inr: number; payment_status: string }
-      | undefined;
+    const slip = await db.get<{
+      entry_id: string;
+      period_month: string;
+      net_pay_inr: number;
+      payment_status: string;
+    }>(
+      `SELECT pe.id AS entry_id, pr.period_month, pe.net_pay_inr, pe.payment_status
+       FROM payroll_entries pe
+       JOIN payroll_runs pr ON pr.id = pe.payroll_run_id
+       WHERE pe.tenant_id = ? AND pe.employee_id = ? AND pr.status IN ('LOCKED', 'PAID')
+       ORDER BY pr.period_month DESC LIMIT 1`,
+      session.tenantId,
+      session.employeeId
+    );
 
     if (slip) {
       latestPayslip = {
@@ -166,20 +167,20 @@ export async function GET() {
       };
     }
 
-    const assets = db
-      .prepare(
-        `SELECT id, asset_code, name, category, due_date, handover_status
-         FROM assets
-         WHERE tenant_id = ? AND assigned_employee_id = ? AND handover_status = 'PENDING_ESIGN'`
-      )
-      .all(session.tenantId, session.employeeId) as Array<{
+    const assets = await db.all<{
       id: string;
       asset_code: string;
       name: string;
       category: string;
       due_date: string;
       handover_status: string;
-    }>;
+    }>(
+      `SELECT id, asset_code, name, category, due_date, handover_status
+       FROM assets
+       WHERE tenant_id = ? AND assigned_employee_id = ? AND handover_status = 'PENDING_ESIGN'`,
+      session.tenantId,
+      session.employeeId
+    );
     pendingAssets = assets.map((a) => ({
       id: a.id,
       assetCode: a.asset_code,
@@ -190,65 +191,54 @@ export async function GET() {
     }));
   }
 
-  const holidays = db
-    .prepare(
-      `SELECT id, name, holiday_date, holiday_type, is_mandatory, location_scope
-       FROM holidays WHERE tenant_id = ? AND holiday_date >= ? ORDER BY holiday_date ASC LIMIT 3`
-    )
-    .all(session.tenantId, todayIst) as Array<{
+  const holidays = await db.all<{
     id: string;
     name: string;
     holiday_date: string;
     holiday_type: string;
     is_mandatory: number;
     location_scope: string;
-  }>;
+  }>(
+    `SELECT id, name, holiday_date, holiday_type, is_mandatory, location_scope
+     FROM holidays WHERE tenant_id = ? AND holiday_date >= ? ORDER BY holiday_date ASC LIMIT 3`,
+    session.tenantId,
+    todayIst
+  );
 
-  const notifications = db
-    .prepare(
-      `SELECT id, title, body, link, is_read, created_at
-       FROM notifications WHERE tenant_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 6`
-    )
-    .all(session.tenantId, session.userId);
+  const notifications = await db.all(
+    `SELECT id, title, body, link, is_read, created_at
+     FROM notifications WHERE tenant_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 6`,
+    session.tenantId,
+    session.userId
+  );
 
-  const announcements = db
-    .prepare(
-      `SELECT id, title, body, created_at
-       FROM announcements WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 3`
-    )
-    .all(session.tenantId);
-
-  // HR Executive Pulse (only computed if caller has team/HR permissions)
   let hrPulse = null;
   if (
     hasPermission(session.role, "ATTENDANCE_TEAM_READ") ||
     hasPermission(session.role, "EMPLOYEE_WRITE")
   ) {
-    const activeEmployees = db
-      .prepare(
-        `SELECT e.id, e.employee_code, e.full_name, d.name AS department_name
-         FROM employees e
-         LEFT JOIN departments d ON d.id = e.department_id
-         WHERE e.tenant_id = ? AND e.is_active = 1
-         ORDER BY e.employee_code ASC`
-      )
-      .all(session.tenantId) as Array<{
+    const activeEmployees = await db.all<{
       id: string;
       employee_code: string;
       full_name: string;
       department_name: string | null;
-    }>;
-
-    const approvedLeavesToday = new Set(
-      (
-        db
-          .prepare(
-            `SELECT employee_id FROM leave_requests
-             WHERE tenant_id = ? AND status = 'APPROVED' AND start_date <= ? AND end_date >= ?`
-          )
-          .all(session.tenantId, todayIst, todayIst) as Array<{ employee_id: string }>
-      ).map((r) => r.employee_id)
+    }>(
+      `SELECT e.id, e.employee_code, e.full_name, d.name AS department_name
+       FROM employees e
+       LEFT JOIN departments d ON d.id = e.department_id
+       WHERE e.tenant_id = ? AND e.is_active = 1
+       ORDER BY e.employee_code ASC`,
+      session.tenantId
     );
+
+    const leaveRows = await db.all<{ employee_id: string }>(
+      `SELECT employee_id FROM leave_requests
+       WHERE tenant_id = ? AND status = 'APPROVED' AND start_date <= ? AND end_date >= ?`,
+      session.tenantId,
+      todayIst,
+      todayIst
+    );
+    const approvedLeavesToday = new Set(leaveRows.map((r) => r.employee_id));
 
     let workingCount = 0;
     let onBreakCount = 0;
@@ -278,11 +268,12 @@ export async function GET() {
         continue;
       }
 
-      const evs = db
-        .prepare(
-          `SELECT * FROM attendance_events WHERE tenant_id = ? AND employee_id = ? AND work_date = ? ORDER BY occurred_at ASC`
-        )
-        .all(session.tenantId, emp.id, todayIst) as unknown as AttendanceEventRow[];
+      const evs = await db.all<AttendanceEventRow>(
+        `SELECT * FROM attendance_events WHERE tenant_id = ? AND employee_id = ? AND work_date = ? ORDER BY occurred_at ASC`,
+        session.tenantId,
+        emp.id,
+        todayIst
+      );
       const comp = computeDailyAttendance(evs);
 
       let statusLabel: "Working" | "On Break" | "Completed" | "Not Checked In" = "Not Checked In";
@@ -307,33 +298,33 @@ export async function GET() {
       });
     }
 
-    const pendingLeaves = (
-      db.prepare(`SELECT COUNT(*) AS cnt FROM leave_requests WHERE tenant_id = ? AND status = 'PENDING'`).get(session.tenantId) as { cnt: number }
-    ).cnt;
-    const pendingExpenses = (
-      db.prepare(`SELECT COUNT(*) AS cnt FROM expense_claims WHERE tenant_id = ? AND status = 'PENDING'`).get(session.tenantId) as { cnt: number }
-    ).cnt;
-    const pendingCorrections = (
-      db.prepare(`SELECT COUNT(*) AS cnt FROM attendance_corrections WHERE tenant_id = ? AND status = 'PENDING'`).get(session.tenantId) as { cnt: number }
-    ).cnt;
-    const pendingDocs = (
-      db.prepare(`SELECT COUNT(*) AS cnt FROM documents WHERE tenant_id = ? AND verification_status = 'PENDING'`).get(session.tenantId) as { cnt: number }
-    ).cnt;
-    const pendingProbations = (
-      db.prepare(`SELECT COUNT(*) AS cnt FROM probation_reviews WHERE tenant_id = ? AND outcome = 'PENDING'`).get(session.tenantId) as { cnt: number }
-    ).cnt;
+    const pendingLeaves = Number(
+      (await db.get<{ cnt: number }>(`SELECT COUNT(*) AS cnt FROM leave_requests WHERE tenant_id = ? AND status = 'PENDING'`, session.tenantId))?.cnt ?? 0
+    );
+    const pendingCorrections = Number(
+      (await db.get<{ cnt: number }>(`SELECT COUNT(*) AS cnt FROM attendance_corrections WHERE tenant_id = ? AND status = 'PENDING'`, session.tenantId))?.cnt ?? 0
+    );
+    const pendingDocs = Number(
+      (await db.get<{ cnt: number }>(`SELECT COUNT(*) AS cnt FROM documents WHERE tenant_id = ? AND verification_status = 'PENDING'`, session.tenantId))?.cnt ?? 0
+    );
+    const pendingProbations = Number(
+      (await db.get<{ cnt: number }>(`SELECT COUNT(*) AS cnt FROM probation_reviews WHERE tenant_id = ? AND outcome = 'PENDING'`, session.tenantId))?.cnt ?? 0
+    );
 
-    const latestPolicy = db
-      .prepare(`SELECT id, title FROM policies WHERE tenant_id = ? ORDER BY published_at DESC LIMIT 1`)
-      .get(session.tenantId) as { id: string; title: string } | undefined;
+    const latestPolicy = await db.get<{ id: string; title: string }>(
+      `SELECT id, title FROM policies WHERE tenant_id = ? ORDER BY published_at DESC LIMIT 1`,
+      session.tenantId
+    );
 
     let policyAckCount = 0;
     if (latestPolicy) {
-      policyAckCount = (
-        db
-          .prepare(`SELECT COUNT(*) AS cnt FROM policy_acknowledgements WHERE tenant_id = ? AND policy_id = ?`)
-          .get(session.tenantId, latestPolicy.id) as { cnt: number }
-      ).cnt;
+      policyAckCount = Number(
+        (await db.get<{ cnt: number }>(
+          `SELECT COUNT(*) AS cnt FROM policy_acknowledgements WHERE tenant_id = ? AND policy_id = ?`,
+          session.tenantId,
+          latestPolicy.id
+        ))?.cnt ?? 0
+      );
     }
 
     const totalActive = activeEmployees.length;
@@ -346,7 +337,7 @@ export async function GET() {
       onLeaveCount,
       presentCount,
       presentPct: totalActive > 0 ? Math.round((presentCount / totalActive) * 100) : 0,
-      pendingApprovals: pendingLeaves + pendingExpenses + pendingCorrections,
+      pendingApprovals: pendingLeaves + pendingCorrections,
       policyTitle: latestPolicy?.title ?? "POSH Policy v2.1",
       policyAckCount,
       policyCompliancePct: totalActive > 0 ? Math.round((policyAckCount / totalActive) * 100) : 100,
@@ -370,7 +361,6 @@ export async function GET() {
     pendingAssets,
     holidays,
     notifications,
-    announcements,
     hrPulse,
   });
 }

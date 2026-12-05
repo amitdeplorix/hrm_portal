@@ -16,7 +16,7 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("LEAVE_SELF");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -30,23 +30,21 @@ export async function PATCH(
   }
 
   try {
-    withTransaction((db) => {
-      const lr = db
-        .prepare(
-          `SELECT lr.*, lt.paid FROM leave_requests lr
-           JOIN leave_types lt ON lt.id = lr.leave_type_id
-           WHERE lr.id = ? AND lr.tenant_id = ?`
-        )
-        .get(id, session.tenantId) as
-        | {
-            id: string;
-            employee_id: string;
-            leave_type_id: string;
-            days_count: number;
-            status: string;
-            paid: number;
-          }
-        | undefined;
+    await withTransaction(async (db) => {
+      const lr = await db.get<{
+        id: string;
+        employee_id: string;
+        leave_type_id: string;
+        days_count: number;
+        status: string;
+        paid: number;
+      }>(
+        `SELECT lr.*, lt.paid FROM leave_requests lr
+         JOIN leave_types lt ON lt.id = lr.leave_type_id
+         WHERE lr.id = ? AND lr.tenant_id = ?`,
+        id,
+        session.tenantId
+      );
 
       if (!lr) throw new Error("NOT_FOUND");
       if (parsed.data.decision === "CANCELLED" && lr.employee_id !== session.employeeId && !hasPermission(session.role, "LEAVE_APPROVE")) {
@@ -57,11 +55,10 @@ export async function PATCH(
       }
 
       const now = new Date().toISOString();
-      db.prepare(
+      await db.run(
         `UPDATE leave_requests
          SET status = ?, approver_user_id = ?, rejection_reason = ?, reviewed_at = ?
-         WHERE id = ? AND tenant_id = ?`
-      ).run(
+         WHERE id = ? AND tenant_id = ?`,
         parsed.data.decision,
         session.userId,
         parsed.data.rejectionReason,
@@ -70,23 +67,35 @@ export async function PATCH(
         session.tenantId
       );
 
-      if (lr.paid === 1) {
+      if (Number(lr.paid) === 1) {
         if (parsed.data.decision === "APPROVED") {
-          db.prepare(
+          await db.run(
             `UPDATE leave_balances
-             SET pending = MAX(0, pending - ?), used = used + ?
-             WHERE tenant_id = ? AND employee_id = ? AND leave_type_id = ? AND year = 2026`
-          ).run(lr.days_count, lr.days_count, session.tenantId, lr.employee_id, lr.leave_type_id);
+             SET pending = CASE WHEN pending - ? > 0 THEN pending - ? ELSE 0 END,
+                 used = used + ?
+             WHERE tenant_id = ? AND employee_id = ? AND leave_type_id = ? AND year = 2026`,
+            lr.days_count,
+            lr.days_count,
+            lr.days_count,
+            session.tenantId,
+            lr.employee_id,
+            lr.leave_type_id
+          );
         } else {
-          db.prepare(
+          await db.run(
             `UPDATE leave_balances
-             SET pending = MAX(0, pending - ?)
-             WHERE tenant_id = ? AND employee_id = ? AND leave_type_id = ? AND year = 2026`
-          ).run(lr.days_count, session.tenantId, lr.employee_id, lr.leave_type_id);
+             SET pending = CASE WHEN pending - ? > 0 THEN pending - ? ELSE 0 END
+             WHERE tenant_id = ? AND employee_id = ? AND leave_type_id = ? AND year = 2026`,
+            lr.days_count,
+            lr.days_count,
+            session.tenantId,
+            lr.employee_id,
+            lr.leave_type_id
+          );
         }
       }
 
-      writeAuditLog({
+      await writeAuditLog({
         tenantId: session.tenantId,
         actorUserId: session.userId,
         actorRole: session.role,

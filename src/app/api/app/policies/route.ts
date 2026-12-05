@@ -17,7 +17,7 @@ const policySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("POLICY_WRITE");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -25,13 +25,12 @@ export async function POST(req: NextRequest) {
   const parsed = await parseJsonBody(req, policySchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = getDb();
+  const db = await getDb();
   const id = newId("pol");
   const now = new Date().toISOString();
-  db.prepare(
+  await db.run(
     `INSERT INTO policies (id, tenant_id, title, version, summary, content_markdown, is_mandatory, due_date, published_by_user_id, published_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     session.tenantId,
     parsed.data.title.trim(),
@@ -44,7 +43,7 @@ export async function POST(req: NextRequest) {
     now
   );
 
-  writeAuditLog({
+  await writeAuditLog({
     tenantId: session.tenantId,
     actorUserId: session.userId,
     actorRole: session.role,

@@ -12,7 +12,7 @@ const punchSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("ATTENDANCE_SELF");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.ok) return parsed.response;
 
   try {
-    const result = recordAttendancePunch({
+    const result = await recordAttendancePunch({
       tenantId: session.tenantId,
       employeeId: session.employeeId,
       actorUserId: session.userId,

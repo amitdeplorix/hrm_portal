@@ -12,8 +12,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
 
-  revokeAllUserSessions(session.userId);
-  writeAuditLog({
+  await revokeAllUserSessions(session.userId);
+  await writeAuditLog({
     tenantId: session.tenantId,
     actorUserId: session.userId,
     actorRole: session.role,

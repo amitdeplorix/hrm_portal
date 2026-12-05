@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { BrandLogo, StatusPill } from "@/components/BrandPrimitives";
 
 const DEMO_ACCOUNTS = [
@@ -19,26 +20,8 @@ const DEMO_ACCOUNTS = [
     tone: "ok" as const,
   },
   {
-    label: "Arjun Kapoor",
-    role: "Payroll Admin · DeploriX",
-    email: "arjun@deplorix.io",
-    tone: "warn" as const,
-  },
-  {
-    label: "Vikram Menon",
-    role: "Super Admin · DeploriX",
-    email: "vikram@deplorix.io",
-    tone: "ok" as const,
-  },
-  {
-    label: "Ritu Deshpande",
-    role: "Tenant #2 · Acme FinTech",
-    email: "admin@acmelabs.in",
-    tone: "leave" as const,
-  },
-  {
-    label: "Platform Owner",
-    role: "SaaS Console · DeploriX",
+    label: "SaaS Console",
+    role: "Platform Owner",
     email: "owner@deplorix.io",
     tone: "error" as const,
   },
@@ -46,8 +29,9 @@ const DEMO_ACCOUNTS = [
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = React.useState("kiran@deplorix.io");
-  const [password, setPassword] = React.useState("DeploriX@2026");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
   const [error, setError] = React.useState("");
   const [loading, setLoading] = React.useState(false);
 
@@ -77,7 +61,6 @@ export default function LoginPage() {
   return (
     <div className="dot-canvas min-h-screen flex items-center justify-center p-5">
       <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-        {/* Login Card */}
         <div className="bg-white rounded-[24px] border border-[#E4E4EC] p-7 flex flex-col justify-between">
           <div>
             <Link href="/" className="inline-flex items-center gap-2.5 mb-6">
@@ -103,24 +86,36 @@ export default function LoginPage() {
               className="mt-5 space-y-3.5"
             >
               <div>
-                <label className="block text-xs font-medium mb-1">Work Email</label>
+                <label className="block text-xs font-medium mb-1">Work Email or Employee ID</label>
                 <input
                   required
-                  type="email"
+                  type="text"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  placeholder="kiran@deplorix.io or EMP-004"
                   className="w-full rounded-xl border border-[#E4E4EC] px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#0E0E12]"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium mb-1">Password</label>
-                <input
-                  required
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl border border-[#E4E4EC] px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#0E0E12]"
-                />
+                <div className="relative">
+                  <input
+                    required
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="w-full rounded-xl border border-[#E4E4EC] px-3.5 py-2.5 pr-10 text-xs focus:outline-none focus:border-[#0E0E12]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B6B7B] hover:text-[#0E0E12]"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
               <button
                 type="submit"
@@ -140,19 +135,18 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Role Quick-Switch Panel */}
         <div className="bg-[#BBB2F7] rounded-[24px] p-7 flex flex-col justify-between">
           <div>
             <span className="inline-block bg-white rounded-full px-3 py-1 text-[11px] font-mono-num font-medium mb-3">
-              SANDBOX DEMO ROLES
+              3 CORE ROLES
             </span>
-            <h2 className="text-xl font-bold">One-click role sign-in</h2>
+            <h2 className="text-xl font-bold">One-click sign-in</h2>
             <p className="text-xs mt-1 text-[#0E0E12]/80">
-              Test RBAC, field-level masking, payroll locks, and cross-tenant isolation across
-              seeded accounts (password: <code className="font-mono-num">DeploriX@2026</code>).
+              Switch cleanly between Employee, HR Admin, and SaaS Console (password:{" "}
+              <code className="font-mono-num">DeploriX@2026</code>).
             </p>
 
-            <div className="mt-4 space-y-2">
+            <div className="mt-5 space-y-2.5">
               {DEMO_ACCOUNTS.map((acc) => (
                 <button
                   key={acc.email}
@@ -163,10 +157,10 @@ export default function LoginPage() {
                     setPassword("DeploriX@2026");
                     void doLogin(acc.email, "DeploriX@2026");
                   }}
-                  className="w-full bg-white hover:bg-[#F9F9FC] rounded-2xl px-4 py-2.5 flex items-center justify-between text-left transition border border-[#E4E4EC]"
+                  className="w-full bg-white hover:bg-[#F9F9FC] rounded-2xl px-4 py-3 flex items-center justify-between text-left transition border border-[#E4E4EC]"
                 >
                   <div>
-                    <div className="text-xs font-semibold">{acc.label}</div>
+                    <div className="text-sm font-semibold">{acc.label}</div>
                     <div className="text-[11px] text-[#6B6B7B] font-mono-num">{acc.email}</div>
                   </div>
                   <StatusPill tone={acc.tone}>{acc.role}</StatusPill>

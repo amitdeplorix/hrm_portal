@@ -3,14 +3,9 @@ import { getDb } from "@/db/client";
 import { ensureSeeded } from "@/db/seed";
 
 export async function GET() {
-  ensureSeeded();
-  const db = getDb();
-  const plans = db
-    .prepare(
-      `SELECT id, code, name, price_per_seat_inr, base_fee_inr, max_seats, trial_days, features_json
-       FROM subscription_plans WHERE is_active = 1 ORDER BY price_per_seat_inr ASC`
-    )
-    .all() as Array<{
+  await ensureSeeded();
+  const db = await getDb();
+  const plans = await db.all<{
     id: string;
     code: string;
     name: string;
@@ -19,7 +14,10 @@ export async function GET() {
     max_seats: number;
     trial_days: number;
     features_json: string;
-  }>;
+  }>(
+    `SELECT id, code, name, price_per_seat_inr, base_fee_inr, max_seats, trial_days, features_json
+     FROM subscription_plans WHERE is_active = 1 ORDER BY price_per_seat_inr ASC`
+  );
 
   return NextResponse.json({
     plans: plans.map((p) => ({

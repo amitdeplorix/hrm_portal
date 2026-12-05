@@ -11,7 +11,7 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  ensureSeeded();
+  await ensureSeeded();
   const originErr = guardMutationOrigin(req);
   if (originErr) return originErr;
 
@@ -24,29 +24,38 @@ export async function POST(
     return NextResponse.json({ error: "No employee profile linked" }, { status: 400 });
   }
 
-  const db = getDb();
-  const policy = db
-    .prepare(`SELECT id, title, version FROM policies WHERE id = ? AND tenant_id = ?`)
-    .get(id, session.tenantId) as { id: string; title: string; version: string } | undefined;
+  const db = await getDb();
+  const policy = await db.get<{ id: string; title: string; version: string }>(
+    `SELECT id, title, version FROM policies WHERE id = ? AND tenant_id = ?`,
+    id,
+    session.tenantId
+  );
   if (!policy) {
     return NextResponse.json({ error: "Policy not found" }, { status: 404 });
   }
 
-  const existing = db
-    .prepare(
-      `SELECT id FROM policy_acknowledgements WHERE tenant_id = ? AND policy_id = ? AND employee_id = ?`
-    )
-    .get(session.tenantId, id, session.employeeId);
+  const existing = await db.get(
+    `SELECT id FROM policy_acknowledgements WHERE tenant_id = ? AND policy_id = ? AND employee_id = ?`,
+    session.tenantId,
+    id,
+    session.employeeId
+  );
 
   if (!existing) {
     const ackId = newId("pack");
     const ip = getClientIp(req.headers);
-    db.prepare(
+    await db.run(
       `INSERT INTO policy_acknowledgements (id, tenant_id, policy_id, employee_id, acknowledged_at, ip_address)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    ).run(ackId, session.tenantId, id, session.employeeId, new Date().toISOString(), ip);
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      ackId,
+      session.tenantId,
+      id,
+      session.employeeId,
+      new Date().toISOString(),
+      ip
+    );
 
-    writeAuditLog({
+    await writeAuditLog({
       tenantId: session.tenantId,
       actorUserId: session.userId,
       actorRole: session.role,

@@ -15,7 +15,7 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("DOCUMENT_ADMIN");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -24,34 +24,52 @@ export async function PATCH(
   const parsed = await parseJsonBody(req, verifySchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = getDb();
-  const doc = db
-    .prepare(`SELECT id, employee_id, category, verification_status FROM documents WHERE id = ? AND tenant_id = ?`)
-    .get(id, session.tenantId) as
-    | { id: string; employee_id: string | null; category: string; verification_status: string }
-    | undefined;
+  const db = await getDb();
+  const doc = await db.get<{
+    id: string;
+    employee_id: string | null;
+    category: string;
+    verification_status: string;
+  }>(
+    `SELECT id, employee_id, category, verification_status FROM documents WHERE id = ? AND tenant_id = ?`,
+    id,
+    session.tenantId
+  );
   if (!doc) {
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
   }
 
   const now = new Date().toISOString();
-  db.prepare(
+  await db.run(
     `UPDATE documents SET verification_status = ?, verified_by_user_id = ?, verified_at = ?
-     WHERE id = ? AND tenant_id = ?`
-  ).run(parsed.data.status, session.userId, now, id, session.tenantId);
+     WHERE id = ? AND tenant_id = ?`,
+    parsed.data.status,
+    session.userId,
+    now,
+    id,
+    session.tenantId
+  );
 
   if (parsed.data.status === "VERIFIED" && doc.employee_id && (doc.category === "KYC" || doc.category === "PAN")) {
-    db.prepare(
-      `UPDATE employee_statutory_details SET kyc_verified = 1, updated_at = ? WHERE employee_id = ? AND tenant_id = ?`
-    ).run(now, doc.employee_id, session.tenantId);
+    await db.run(
+      `UPDATE employee_statutory_details SET kyc_verified = 1, updated_at = ? WHERE employee_id = ? AND tenant_id = ?`,
+      now,
+      doc.employee_id,
+      session.tenantId
+    );
   }
 
-  db.prepare(
+  await db.run(
     `INSERT INTO document_access_logs (id, tenant_id, document_id, user_id, action, created_at)
-     VALUES (?, ?, ?, ?, 'VERIFY', ?)`
-  ).run(newId("dal"), session.tenantId, id, session.userId, now);
+     VALUES (?, ?, ?, ?, 'VERIFY', ?)`,
+    newId("dal"),
+    session.tenantId,
+    id,
+    session.userId,
+    now
+  );
 
-  writeAuditLog({
+  await writeAuditLog({
     tenantId: session.tenantId,
     actorUserId: session.userId,
     actorRole: session.role,

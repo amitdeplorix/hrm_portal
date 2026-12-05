@@ -15,7 +15,7 @@ const correctionSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("ATTENDANCE_SELF");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -26,14 +26,13 @@ export async function POST(req: NextRequest) {
   const parsed = await parseJsonBody(req, correctionSchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = getDb();
+  const db = await getDb();
   const id = newId("corr");
   const now = new Date().toISOString();
-  db.prepare(
+  await db.run(
     `INSERT INTO attendance_corrections (
       id, tenant_id, employee_id, work_date, requested_check_in, requested_check_out, reason, status, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`
-  ).run(
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`,
     id,
     session.tenantId,
     session.employeeId,
@@ -44,7 +43,7 @@ export async function POST(req: NextRequest) {
     now
   );
 
-  writeAuditLog({
+  await writeAuditLog({
     tenantId: session.tenantId,
     actorUserId: session.userId,
     actorRole: session.role,

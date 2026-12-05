@@ -19,7 +19,7 @@ const signupSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const ip = getClientIp(req.headers);
   const rl = checkRateLimit(`signup:${ip}`, 5, 60_000);
   if (!rl.allowed) {
@@ -30,8 +30,8 @@ export async function POST(req: NextRequest) {
   if (!parsed.ok) return parsed.response;
 
   try {
-    const provisioned = withTransaction((db) => provisionNewTenant(db, parsed.data));
-    const { rawToken, expiresAt } = createUserSession({
+    const provisioned = await withTransaction((db) => provisionNewTenant(db, parsed.data));
+    const { rawToken, expiresAt } = await createUserSession({
       userId: provisioned.userId,
       tenantId: provisioned.tenantId,
       ipAddress: ip,

@@ -25,16 +25,8 @@ interface SettingsPayload {
   }>;
 }
 
-interface ComplianceExtra {
-  permissions: { canAudit: boolean; canDpdp: boolean };
-  dataRequests: Array<{
-    id: string;
-    full_name: string;
-    employee_code: string;
-    request_type: string;
-    status: string;
-    resolution_note: string;
-  }>;
+interface ComplianceAudit {
+  permissions: { canAudit: boolean };
   auditLogs: Array<{
     id: string;
     actor_email: string | null;
@@ -46,10 +38,9 @@ interface ComplianceExtra {
   }>;
 }
 
-export default function SettingsAndDpdpPage() {
+export default function SettingsPage() {
   const [settings, setSettings] = React.useState<SettingsPayload | null>(null);
-  const [extra, setExtra] = React.useState<ComplianceExtra | null>(null);
-  const [exportBundle, setExportBundle] = React.useState<string>("");
+  const [audit, setAudit] = React.useState<ComplianceAudit | null>(null);
   const [msg, setMsg] = React.useState("");
 
   async function load() {
@@ -58,7 +49,7 @@ export default function SettingsAndDpdpPage() {
       fetch("/api/app/compliance", { cache: "no-store" }),
     ]);
     if (sRes.ok) setSettings((await sRes.json()) as SettingsPayload);
-    if (cRes.ok) setExtra((await cRes.json()) as ComplianceExtra);
+    if (cRes.ok) setAudit((await cRes.json()) as ComplianceAudit);
   }
 
   React.useEffect(() => {
@@ -95,65 +86,22 @@ export default function SettingsAndDpdpPage() {
     }
   }
 
-  async function requestDsr(requestType: "EXPORT" | "ERASURE") {
-    if (
-      requestType === "ERASURE" &&
-      !window.confirm(
-        "DPDP Erasure will anonymize your employee record and deactivate login access once fulfilled by HR. Continue?"
-      )
-    ) {
-      return;
-    }
-    const res = await fetch("/api/app/dpdp/requests", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ requestType }),
-    });
-    if (res.ok) {
-      setMsg(`DPDP ${requestType} request submitted.`);
-      await load();
-    }
-  }
-
-  async function fulfillDsr(id: string, requestType?: string) {
-    if (
-      requestType === "ERASURE" &&
-      !window.confirm(
-        "Fulfilling this DPDP Erasure request permanently anonymizes the employee PII and deactivates their login. Proceed?"
-      )
-    ) {
-      return;
-    }
-    const res = await fetch(`/api/app/dpdp/requests/${id}`, { method: "POST" });
-    if (res.ok) {
-      const json = (await res.json()) as { type: string; exportBundle?: unknown };
-      if (json.exportBundle) {
-        setExportBundle(JSON.stringify(json.exportBundle, null, 2));
-      }
-      setMsg(`DPDP ${json.type} fulfilled and logged.`);
-      await load();
-    } else {
-      const errJson = (await res.json()) as { error?: string };
-      setMsg(errJson.error ?? "Could not fulfill DPDP request.");
-    }
-  }
-
   async function revokeAllSessions() {
     await fetch("/api/auth/revoke-all", { method: "POST" });
     window.location.href = "/login";
   }
 
-  if (!settings || !extra) {
-    return <div className="py-12 text-center text-xs text-[#6B6B7B]">Loading settings &amp; privacy center...</div>;
+  if (!settings || !audit) {
+    return <div className="py-12 text-center text-xs text-[#6B6B7B]">Loading settings...</div>;
   }
 
   return (
     <div className="pt-3 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Settings, DPDP Privacy &amp; Audit Trail</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Company Settings &amp; Audit Trail</h1>
           <p className="text-xs text-[#6B6B7B] mt-0.5">
-            Workspace configuration, customer-approved support access, and DPDP Act 2023 controls.
+            Workspace configuration, SaaS support access approvals, and security audit log.
           </p>
         </div>
         <button
@@ -167,7 +115,6 @@ export default function SettingsAndDpdpPage() {
 
       {msg && <div className="rounded-2xl bg-[#D3F6E0] text-[#1E7A47] px-4 py-2.5 text-xs font-medium">{msg}</div>}
 
-      {/* Company & Setup Wizard */}
       <section className="bg-white rounded-[20px] border border-[#E4E4EC] p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
@@ -191,12 +138,11 @@ export default function SettingsAndDpdpPage() {
         )}
       </section>
 
-      {/* Customer-Approved Support Impersonation */}
       {settings.canEditSettings && settings.impersonationRequests.length > 0 && (
         <section className="bg-white rounded-[20px] border border-[#E4E4EC] p-5 space-y-3">
-          <h2 className="text-base font-bold">Platform Support Access Requests</h2>
+          <h2 className="text-base font-bold">SaaS Console Support Access Requests</h2>
           <p className="text-xs text-[#6B6B7B]">
-            DeploriX platform engineers cannot view your employee data without your explicit time-limited approval.
+            Platform owners cannot view your employee records without your explicit time-limited approval.
           </p>
           {settings.impersonationRequests.map((imp) => (
             <div key={imp.id} className="rounded-2xl bg-[#F9F9FC] border border-[#E4E4EC] p-4 flex items-center justify-between text-xs">
@@ -230,67 +176,7 @@ export default function SettingsAndDpdpPage() {
         </section>
       )}
 
-      {/* DPDP Act 2023 Data Subject Requests */}
-      <section className="bg-white rounded-[20px] border border-[#E4E4EC] p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold">DPDP Act 2023 Data Rights (Export &amp; Erasure)</h2>
-            <p className="text-xs text-[#6B6B7B]">
-              Request a copy of your personal HR records or trigger PII anonymization.
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => void requestDsr("EXPORT")}
-              className="rounded-full bg-[#0E0E12] text-white px-4 py-1.5 text-xs font-semibold"
-            >
-              Request Personal Data Export
-            </button>
-            <button
-              type="button"
-              onClick={() => void requestDsr("ERASURE")}
-              className="rounded-full border border-[#E4E4EC] px-4 py-1.5 text-xs font-semibold"
-            >
-              Request Erasure
-            </button>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          {extra.dataRequests.map((dr) => (
-            <div key={dr.id} className="rounded-xl bg-[#F9F9FC] border border-[#E4E4EC] px-4 py-2.5 flex items-center justify-between text-xs">
-              <div>
-                <span className="font-semibold">
-                  {dr.full_name} ({dr.employee_code})
-                </span>{" "}
-                · <span className="font-mono-num">{dr.request_type}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <StatusPill tone={statusToTone(dr.status)}>{dr.status}</StatusPill>
-                {extra.permissions.canDpdp && dr.status === "OPEN" && (
-                  <button
-                    type="button"
-                    onClick={() => void fulfillDsr(dr.id, dr.request_type)}
-                    className="rounded-full bg-[#0E0E12] text-white px-3 py-1 text-[11px] font-semibold"
-                  >
-                    Fulfill Now
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {exportBundle && (
-          <pre className="bg-[#0E0E12] text-[#E6E2FC] rounded-2xl p-4 text-[11px] font-mono-num overflow-x-auto max-h-64">
-            {exportBundle}
-          </pre>
-        )}
-      </section>
-
-      {/* Immutable Audit Trail */}
-      {extra.permissions.canAudit && (
+      {audit.permissions.canAudit && (
         <section className="bg-white rounded-[20px] border border-[#E4E4EC] p-5">
           <h2 className="text-base font-bold mb-3">Immutable Audit Trail (Latest 40 Events)</h2>
           <div className="overflow-x-auto">
@@ -304,7 +190,7 @@ export default function SettingsAndDpdpPage() {
                 </tr>
               </thead>
               <tbody>
-                {extra.auditLogs.map((al) => (
+                {audit.auditLogs.map((al) => (
                   <tr key={al.id} className="border-b border-[#E4E4EC]/60 last:border-none">
                     <td className="py-2 font-mono-num text-[11px] text-[#6B6B7B]">{al.created_at.slice(0, 19)}Z</td>
                     <td className="py-2">{al.actor_email ?? al.actor_role}</td>

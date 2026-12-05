@@ -27,7 +27,7 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ runId: string }> }
 ) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("PAYROLL_READ");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -51,7 +51,7 @@ export async function PATCH(
     }
 
     try {
-      const res = transitionPayrollRun({
+      const res = await transitionPayrollRun({
         tenantId: session.tenantId,
         runId,
         targetStatus: data.targetStatus,
@@ -66,15 +66,16 @@ export async function PATCH(
     }
   }
 
-  // Manual adjustment
   if (!hasPermission(session.role, "PAYROLL_RUN")) {
     return NextResponse.json({ error: "Forbidden: missing PAYROLL_RUN" }, { status: 403 });
   }
 
-  const db = getDb();
-  const run = db
-    .prepare(`SELECT id, status FROM payroll_runs WHERE id = ? AND tenant_id = ?`)
-    .get(runId, session.tenantId) as { id: string; status: string } | undefined;
+  const db = await getDb();
+  const run = await db.get<{ id: string; status: string }>(
+    `SELECT id, status FROM payroll_runs WHERE id = ? AND tenant_id = ?`,
+    runId,
+    session.tenantId
+  );
 
   if (!run) {
     return NextResponse.json({ error: "Payroll run not found" }, { status: 404 });
@@ -86,24 +87,25 @@ export async function PATCH(
     );
   }
 
-  const entry = db
-    .prepare(`SELECT * FROM payroll_entries WHERE id = ? AND payroll_run_id = ? AND tenant_id = ?`)
-    .get(data.entryId, runId, session.tenantId) as
-    | {
-        id: string;
-        basic_inr: number;
-        hra_inr: number;
-        special_inr: number;
-        conveyance_inr: number;
-        reimbursement_inr: number;
-        pf_employee_inr: number;
-        esi_employee_inr: number;
-        pt_inr: number;
-        tds_inr: number;
-        bonus_inr: number;
-        other_deduction_inr: number;
-      }
-    | undefined;
+  const entry = await db.get<{
+    id: string;
+    basic_inr: number;
+    hra_inr: number;
+    special_inr: number;
+    conveyance_inr: number;
+    reimbursement_inr: number;
+    pf_employee_inr: number;
+    esi_employee_inr: number;
+    pt_inr: number;
+    tds_inr: number;
+    bonus_inr: number;
+    other_deduction_inr: number;
+  }>(
+    `SELECT * FROM payroll_entries WHERE id = ? AND payroll_run_id = ? AND tenant_id = ?`,
+    data.entryId,
+    runId,
+    session.tenantId
+  );
 
   if (!entry) {
     return NextResponse.json({ error: "Payroll entry not found" }, { status: 404 });
@@ -124,25 +126,39 @@ export async function PATCH(
     data.otherDeductionInr;
   const newNet = newGross - newDed;
 
-  db.prepare(
+  await db.run(
     `UPDATE payroll_entries
      SET bonus_inr = ?, other_deduction_inr = ?, gross_inr = ?, total_deductions_inr = ?, net_pay_inr = ?, adjustment_note = ?
-     WHERE id = ? AND tenant_id = ?`
-  ).run(data.bonusInr, data.otherDeductionInr, newGross, newDed, newNet, data.note, entry.id, session.tenantId);
+     WHERE id = ? AND tenant_id = ?`,
+    data.bonusInr,
+    data.otherDeductionInr,
+    newGross,
+    newDed,
+    newNet,
+    data.note,
+    entry.id,
+    session.tenantId
+  );
 
-  const sums = db
-    .prepare(
-      `SELECT COALESCE(SUM(gross_inr),0) AS g, COALESCE(SUM(total_deductions_inr),0) AS d, COALESCE(SUM(net_pay_inr),0) AS n
-       FROM payroll_entries WHERE payroll_run_id = ? AND tenant_id = ?`
-    )
-    .get(runId, session.tenantId) as { g: number; d: number; n: number };
+  const sums = await db.get<{ g: number; d: number; n: number }>(
+    `SELECT COALESCE(SUM(gross_inr),0) AS g, COALESCE(SUM(total_deductions_inr),0) AS d, COALESCE(SUM(net_pay_inr),0) AS n
+     FROM payroll_entries WHERE payroll_run_id = ? AND tenant_id = ?`,
+    runId,
+    session.tenantId
+  );
 
-  db.prepare(
+  await db.run(
     `UPDATE payroll_runs SET total_gross_inr = ?, total_deductions_inr = ?, total_net_inr = ?, updated_at = ?
-     WHERE id = ? AND tenant_id = ?`
-  ).run(sums.g, sums.d, sums.n, new Date().toISOString(), runId, session.tenantId);
+     WHERE id = ? AND tenant_id = ?`,
+    sums?.g ?? 0,
+    sums?.d ?? 0,
+    sums?.n ?? 0,
+    new Date().toISOString(),
+    runId,
+    session.tenantId
+  );
 
-  writeAuditLog({
+  await writeAuditLog({
     tenantId: session.tenantId,
     actorUserId: session.userId,
     actorRole: session.role,

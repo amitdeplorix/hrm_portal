@@ -54,20 +54,17 @@ export function AppShell({
   const [hits, setHits] = React.useState<SearchHit[]>([]);
   const [showNotifs, setShowNotifs] = React.useState(false);
 
-  const isHrOrAdmin = ["SUPER_ADMIN", "HR_ADMIN", "MANAGER", "PAYROLL_ADMIN", "FINANCE_APPROVER", "AUDITOR"].includes(
-    user.role
-  );
+  const isHrAdmin = user.role === "HR_ADMIN";
 
   const navItems = [
     { href: "/app", label: "My Workspace", icon: LayoutGrid, show: true },
-    { href: "/app/hr", label: "HR Pulse", icon: Building2, show: isHrOrAdmin },
+    { href: "/app/hr", label: "HR Pulse", icon: Building2, show: isHrAdmin },
     { href: "/app/attendance", label: "Attendance", icon: Clock, show: true },
     { href: "/app/directory", label: "People Directory", icon: Users, show: true },
     { href: "/app/leave", label: "Leave & Holidays", icon: CalendarDays, show: true },
     { href: "/app/payroll", label: "Payroll & Slips", icon: Wallet, show: true },
     { href: "/app/policies", label: "Vault & Policies", icon: ShieldCheck, show: true },
-    { href: "/app/requests", label: "Assets & Requests", icon: Briefcase, show: true },
-    { href: "/app/settings", label: "Settings & DPDP", icon: Settings, show: true },
+    { href: "/app/settings", label: "Settings", icon: Settings, show: isHrAdmin },
   ].filter((i) => i.show);
 
   React.useEffect(() => {
@@ -258,7 +255,7 @@ export function AppShell({
                       <div className="text-[#6B6B7B]">Annual mandatory acknowledgement</div>
                     </Link>
                     <Link
-                      href="/app/requests"
+                      href="/app"
                       onClick={() => setShowNotifs(false)}
                       className="block p-2 rounded-xl bg-[#F1F1F5] hover:bg-[#E6E2FC]"
                     >

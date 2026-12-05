@@ -14,7 +14,7 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("ASSET_SELF");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -23,12 +23,13 @@ export async function POST(
   const parsed = await parseJsonBody(req, esignSchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = getDb();
-  const asset = db
-    .prepare(`SELECT * FROM assets WHERE id = ? AND tenant_id = ?`)
-    .get(id, session.tenantId) as
-    | { id: string; assigned_employee_id: string | null; handover_status: string; asset_code: string }
-    | undefined;
+  const db = await getDb();
+  const asset = await db.get<{
+    id: string;
+    assigned_employee_id: string | null;
+    handover_status: string;
+    asset_code: string;
+  }>(`SELECT * FROM assets WHERE id = ? AND tenant_id = ?`, id, session.tenantId);
 
   if (!asset) {
     return NextResponse.json({ error: "Asset not found" }, { status: 404 });
@@ -41,12 +42,16 @@ export async function POST(
   }
 
   const now = new Date().toISOString();
-  db.prepare(
+  await db.run(
     `UPDATE assets SET handover_status = 'ASSIGNED', esign_signed_at = ?, esign_signer_name = ?
-     WHERE id = ? AND tenant_id = ?`
-  ).run(now, parsed.data.signerName.trim(), id, session.tenantId);
+     WHERE id = ? AND tenant_id = ?`,
+    now,
+    parsed.data.signerName.trim(),
+    id,
+    session.tenantId
+  );
 
-  writeAuditLog({
+  await writeAuditLog({
     tenantId: session.tenantId,
     actorUserId: session.userId,
     actorRole: session.role,

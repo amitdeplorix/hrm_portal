@@ -22,7 +22,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["better-sqlite3"],
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+  devIndicators: false,
+  serverExternalPackages: ["better-sqlite3", "pg"],
   async headers() {
     return [
       {

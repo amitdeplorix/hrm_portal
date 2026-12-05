@@ -24,38 +24,38 @@ const settingsPatchSchema = z.discriminatedUnion("action", [
 ]);
 
 export async function GET() {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession();
   if (!auth.ok) return auth.response;
   const { session } = auth;
-  const db = getDb();
+  const db = await getDb();
 
-  const tenant = db
-    .prepare(
-      `SELECT t.*, sp.name AS plan_name, sp.code AS plan_code
-       FROM tenants t
-       JOIN subscription_plans sp ON sp.id = t.plan_id
-       WHERE t.id = ?`
-    )
-    .get(session.tenantId);
+  const tenant = await db.get(
+    `SELECT t.*, sp.name AS plan_name, sp.code AS plan_code
+     FROM tenants t
+     JOIN subscription_plans sp ON sp.id = t.plan_id
+     WHERE t.id = ?`,
+    session.tenantId
+  );
 
-  const shifts = db
-    .prepare(`SELECT * FROM shifts WHERE tenant_id = ? ORDER BY is_default DESC`)
-    .all(session.tenantId);
+  const shifts = await db.all(
+    `SELECT * FROM shifts WHERE tenant_id = ? ORDER BY is_default DESC`,
+    session.tenantId
+  );
 
-  const departments = db
-    .prepare(`SELECT * FROM departments WHERE tenant_id = ? ORDER BY name ASC`)
-    .all(session.tenantId);
+  const departments = await db.all(
+    `SELECT * FROM departments WHERE tenant_id = ? ORDER BY name ASC`,
+    session.tenantId
+  );
 
   const impersonationRequests = hasPermission(session.role, "SETTINGS_ADMIN")
-    ? db
-        .prepare(
-          `SELECT sis.*, u.email AS platform_email
-           FROM support_impersonation_sessions sis
-           JOIN users u ON u.id = sis.platform_user_id
-           WHERE sis.target_tenant_id = ? ORDER BY sis.created_at DESC LIMIT 10`
-        )
-        .all(session.tenantId)
+    ? await db.all(
+        `SELECT sis.*, u.email AS platform_email
+         FROM support_impersonation_sessions sis
+         JOIN users u ON u.id = sis.platform_user_id
+         WHERE sis.target_tenant_id = ? ORDER BY sis.created_at DESC LIMIT 10`,
+        session.tenantId
+      )
     : [];
 
   return NextResponse.json({
@@ -68,7 +68,7 @@ export async function GET() {
 }
 
 export async function PATCH(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("SETTINGS_ADMIN");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -76,19 +76,18 @@ export async function PATCH(req: NextRequest) {
   const parsed = await parseJsonBody(req, settingsPatchSchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = getDb();
+  const db = await getDb();
   const data = parsed.data;
 
   if (data.action === "UPDATE_COMPANY") {
-    db.prepare(
+    await db.run(
       `UPDATE tenants
        SET name = COALESCE(?, name),
            legal_name = COALESCE(?, legal_name),
            city = COALESCE(?, city),
            setup_step = COALESCE(?, setup_step),
            setup_completed = COALESCE(?, setup_completed)
-       WHERE id = ?`
-    ).run(
+       WHERE id = ?`,
       data.name ?? null,
       data.legalName ?? null,
       data.city ?? null,
@@ -97,7 +96,7 @@ export async function PATCH(req: NextRequest) {
       session.tenantId
     );
 
-    writeAuditLog({
+    await writeAuditLog({
       tenantId: session.tenantId,
       actorUserId: session.userId,
       actorRole: session.role,
@@ -111,22 +110,26 @@ export async function PATCH(req: NextRequest) {
   }
 
   // Decide support impersonation request (customer-approved access)
-  const imp = db
-    .prepare(`SELECT * FROM support_impersonation_sessions WHERE id = ? AND target_tenant_id = ?`)
-    .get(data.impersonationId, session.tenantId) as
-    | { id: string; status: string }
-    | undefined;
+  const imp = await db.get<{ id: string; status: string }>(
+    `SELECT * FROM support_impersonation_sessions WHERE id = ? AND target_tenant_id = ?`,
+    data.impersonationId,
+    session.tenantId
+  );
   if (!imp) {
     return NextResponse.json({ error: "Impersonation request not found" }, { status: 404 });
   }
 
-  db.prepare(
+  await db.run(
     `UPDATE support_impersonation_sessions
      SET status = ?, approved_by_user_id = ?
-     WHERE id = ? AND target_tenant_id = ?`
-  ).run(data.decision, session.userId, data.impersonationId, session.tenantId);
+     WHERE id = ? AND target_tenant_id = ?`,
+    data.decision,
+    session.userId,
+    data.impersonationId,
+    session.tenantId
+  );
 
-  writeAuditLog({
+  await writeAuditLog({
     tenantId: session.tenantId,
     actorUserId: session.userId,
     actorRole: session.role,

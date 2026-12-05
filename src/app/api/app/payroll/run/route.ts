@@ -10,7 +10,7 @@ const runSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("PAYROLL_RUN");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.ok) return parsed.response;
 
   try {
-    const result = runOrRecalculatePayroll({
+    const result = await runOrRecalculatePayroll({
       tenantId: session.tenantId,
       periodMonth: parsed.data.periodMonth,
       actorUserId: session.userId,

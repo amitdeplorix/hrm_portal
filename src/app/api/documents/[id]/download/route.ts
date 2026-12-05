@@ -11,7 +11,7 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("DOCUMENT_SELF");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -26,19 +26,15 @@ export async function GET(
     return NextResponse.json({ error: "Signed link does not match your active session" }, { status: 403 });
   }
 
-  const db = getDb();
-  const doc = db
-    .prepare(`SELECT * FROM documents WHERE id = ? AND tenant_id = ?`)
-    .get(id, session.tenantId) as
-    | {
-        id: string;
-        tenant_id: string;
-        employee_id: string | null;
-        file_name: string;
-        storage_key: string;
-        mime_type: string;
-      }
-    | undefined;
+  const db = await getDb();
+  const doc = await db.get<{
+    id: string;
+    tenant_id: string;
+    employee_id: string | null;
+    file_name: string;
+    storage_key: string;
+    mime_type: string;
+  }>(`SELECT * FROM documents WHERE id = ? AND tenant_id = ?`, id, session.tenantId);
 
   if (!doc) {
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
@@ -51,10 +47,16 @@ export async function GET(
 
   try {
     const payload = await readFromVaultAsync(doc.tenant_id, doc.storage_key);
-    db.prepare(
+    await db.run(
       `INSERT INTO document_access_logs (id, tenant_id, document_id, user_id, action, ip_address, created_at)
-       VALUES (?, ?, ?, ?, 'DOWNLOAD', ?, ?)`
-    ).run(newId("dal"), session.tenantId, doc.id, session.userId, getClientIp(req.headers), new Date().toISOString());
+       VALUES (?, ?, ?, ?, 'DOWNLOAD', ?, ?)`,
+      newId("dal"),
+      session.tenantId,
+      doc.id,
+      session.userId,
+      getClientIp(req.headers),
+      new Date().toISOString()
+    );
 
     return new NextResponse(new Uint8Array(payload), {
       status: 200,

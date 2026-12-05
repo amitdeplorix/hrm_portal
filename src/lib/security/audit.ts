@@ -15,17 +15,16 @@ export interface AuditEntryInput {
   ipAddress?: string;
 }
 
-export function writeAuditLog(input: AuditEntryInput): string {
-  const db = getDb();
+export async function writeAuditLog(input: AuditEntryInput): Promise<string> {
+  const db = await getDb();
   const id = newId("aud");
   const now = new Date().toISOString();
-  db.prepare(
+  await db.run(
     `INSERT INTO audit_logs (
       id, tenant_id, actor_user_id, actor_role, action,
       entity_type, entity_id, before_json, after_json, reason,
       session_id, ip_address, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     input.tenantId,
     input.actorUserId,

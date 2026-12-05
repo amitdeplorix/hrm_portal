@@ -19,7 +19,7 @@ const uploadSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("DOCUMENT_SELF");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -35,10 +35,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden: cannot upload documents for another employee" }, { status: 403 });
   }
 
-  const db = getDb();
-  const empExists = db
-    .prepare(`SELECT id FROM employees WHERE id = ? AND tenant_id = ?`)
-    .get(targetEmpId, session.tenantId);
+  const db = await getDb();
+  const empExists = await db.get<{ id: string }>(
+    `SELECT id FROM employees WHERE id = ? AND tenant_id = ?`,
+    targetEmpId,
+    session.tenantId
+  );
   if (!empExists) {
     return NextResponse.json({ error: "Employee not found in this workspace" }, { status: 404 });
   }
@@ -53,12 +55,11 @@ export async function POST(req: NextRequest) {
     });
 
     const docId = newId("doc");
-    db.prepare(
+    await db.run(
       `INSERT INTO documents (
         id, tenant_id, employee_id, category, title, file_name, storage_key,
         mime_type, size_bytes, verification_status, uploaded_by_user_id, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`
-    ).run(
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`,
       docId,
       session.tenantId,
       targetEmpId,
@@ -72,7 +73,7 @@ export async function POST(req: NextRequest) {
       new Date().toISOString()
     );
 
-    writeAuditLog({
+    await writeAuditLog({
       tenantId: session.tenantId,
       actorUserId: session.userId,
       actorRole: session.role,

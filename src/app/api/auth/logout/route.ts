@@ -18,10 +18,10 @@ export async function POST(req: NextRequest) {
   const token = jar.get(SESSION_COOKIE_NAME)?.value;
 
   if (token) {
-    revokeSessionByToken(token);
+    await revokeSessionByToken(token);
   }
   if (session) {
-    writeAuditLog({
+    await writeAuditLog({
       tenantId: session.tenantId,
       actorUserId: session.userId,
       actorRole: session.role,

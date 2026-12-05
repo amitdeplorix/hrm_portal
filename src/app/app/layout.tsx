@@ -10,7 +10,7 @@ export default async function AuthenticatedAppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  ensureSeeded();
+  await ensureSeeded();
   const session = await getServerSession();
   if (!session) {
     redirect("/login");

@@ -9,18 +9,18 @@ import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { writeAuditLog } from "@/lib/security/audit";
 
 const loginSchema = z.object({
-  email: z.string().email().max(200),
+  email: z.string().min(2).max(200),
   password: z.string().min(6).max(200),
 });
 
 export async function POST(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const ip = getClientIp(req.headers);
   const parsed = await parseJsonBody(req, loginSchema);
   if (!parsed.ok) return parsed.response;
 
-  const email = parsed.data.email.trim().toLowerCase();
-  const rl = checkRateLimit(`login:${ip}:${email}`, 10, 60_000);
+  const identifier = parsed.data.email.trim();
+  const rl = checkRateLimit(`login:${ip}:${identifier.toLowerCase()}`, 10, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Too many login attempts. Please wait before retrying." },
@@ -28,32 +28,54 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const db = getDb();
-  const user = db
-    .prepare(
-      `SELECT id, tenant_id, email, full_name, password_hash, role, is_active
-       FROM users WHERE lower(email) = ?`
-    )
-    .get(email) as
-    | {
-        id: string;
-        tenant_id: string | null;
-        email: string;
-        full_name: string;
-        password_hash: string;
-        role: string;
-        is_active: number;
-      }
-    | undefined;
+  const db = await getDb();
+  type UserRow = {
+    id: string;
+    tenant_id: string | null;
+    email: string;
+    full_name: string;
+    password_hash: string;
+    role: string;
+    is_active: number;
+  };
 
-  if (!user || user.is_active !== 1 || !verifyPassword(parsed.data.password, user.password_hash)) {
-    return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
+  let user: UserRow | undefined;
+  if (identifier.includes("@")) {
+    const emailLower = identifier.toLowerCase();
+    user = await db.get<UserRow>(
+      `SELECT id, tenant_id, email, full_name, password_hash, role, is_active
+       FROM users
+       WHERE lower(email) = ?
+          OR id = (SELECT user_id FROM employees WHERE lower(work_email) = ? AND is_active = 1 LIMIT 1)`,
+      emailLower,
+      emailLower
+    );
+  } else {
+    const matches = await db.all<UserRow>(
+      `SELECT u.id, u.tenant_id, u.email, u.full_name, u.password_hash, u.role, u.is_active
+       FROM employees e
+       JOIN users u ON u.id = e.user_id
+       WHERE upper(e.employee_code) = ? AND e.is_active = 1`,
+      identifier.toUpperCase()
+    );
+    if (matches.length > 1) {
+      return NextResponse.json(
+        { error: "Multiple companies share this Employee ID. Please sign in with your Work Email." },
+        { status: 400 }
+      );
+    }
+    user = matches[0];
+  }
+
+  if (!user || Number(user.is_active) !== 1 || !verifyPassword(parsed.data.password, user.password_hash)) {
+    return NextResponse.json({ error: "Invalid email/ID or password" }, { status: 401 });
   }
 
   if (user.tenant_id) {
-    const tenant = db.prepare(`SELECT status FROM tenants WHERE id = ?`).get(user.tenant_id) as
-      | { status: string }
-      | undefined;
+    const tenant = await db.get<{ status: string }>(
+      `SELECT status FROM tenants WHERE id = ?`,
+      user.tenant_id
+    );
     if (tenant?.status === "SUSPENDED") {
       return NextResponse.json(
         { error: "This company workspace is currently suspended." },
@@ -62,14 +84,14 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const { rawToken, sessionId, expiresAt } = createUserSession({
+  const { rawToken, sessionId, expiresAt } = await createUserSession({
     userId: user.id,
     tenantId: user.tenant_id,
     ipAddress: ip,
     userAgent: req.headers.get("user-agent") ?? "",
   });
 
-  writeAuditLog({
+  await writeAuditLog({
     tenantId: user.tenant_id,
     actorUserId: user.id,
     actorRole: user.role,

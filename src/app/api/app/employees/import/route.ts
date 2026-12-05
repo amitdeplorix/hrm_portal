@@ -22,7 +22,7 @@ const rowSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const auth = await requireTenantSession("EMPLOYEE_WRITE");
   if (!auth.ok) return auth.response;
   const { session } = auth;
@@ -83,38 +83,43 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const importedIds = withTransaction((db) => {
-      const tenant = db
-        .prepare(`SELECT seat_limit FROM tenants WHERE id = ?`)
-        .get(session.tenantId) as { seat_limit: number };
-      let currentCount = (
-        db
-          .prepare(`SELECT COUNT(*) AS cnt FROM employees WHERE tenant_id = ? AND is_active = 1`)
-          .get(session.tenantId) as { cnt: number }
-      ).cnt;
+    const importedIds = await withTransaction(async (db) => {
+      const tenant = await db.get<{ seat_limit: number }>(
+        `SELECT seat_limit FROM tenants WHERE id = ?`,
+        session.tenantId
+      );
+      const countRow = await db.get<{ cnt: number }>(
+        `SELECT COUNT(*) AS cnt FROM employees WHERE tenant_id = ? AND is_active = 1`,
+        session.tenantId
+      );
+      let currentCount = Number(countRow?.cnt ?? 0);
 
-      if (currentCount + validRows.length > tenant.seat_limit) {
+      if (tenant && currentCount + validRows.length > tenant.seat_limit) {
         throw new Error(`Importing ${validRows.length} rows exceeds seat limit (${tenant.seat_limit})`);
       }
 
-      const shift = db
-        .prepare(`SELECT id FROM shifts WHERE tenant_id = ? AND is_default = 1 LIMIT 1`)
-        .get(session.tenantId) as { id: string } | undefined;
+      const shift = await db.get<{ id: string }>(
+        `SELECT id FROM shifts WHERE tenant_id = ? AND is_default = 1 LIMIT 1`,
+        session.tenantId
+      );
       const now = new Date().toISOString();
       const created: string[] = [];
 
       for (const r of validRows) {
-        const dup = db.prepare(`SELECT id FROM users WHERE lower(email) = ?`).get(r.workEmail);
+        const dup = await db.get<{ id: string }>(`SELECT id FROM users WHERE lower(email) = ?`, r.workEmail);
         if (dup) {
           throw new Error(`Line ${r.lineNumber}: email ${r.workEmail} already exists`);
         }
 
-        let dept = db
-          .prepare(`SELECT id FROM departments WHERE tenant_id = ? AND lower(name) = lower(?)`)
-          .get(session.tenantId, r.department) as { id: string } | undefined;
+        let dept = await db.get<{ id: string }>(
+          `SELECT id FROM departments WHERE tenant_id = ? AND lower(name) = lower(?)`,
+          session.tenantId,
+          r.department
+        );
         if (!dept) {
           const did = newId("dep");
-          db.prepare(`INSERT INTO departments (id, tenant_id, name, code, created_at) VALUES (?, ?, ?, ?, ?)`).run(
+          await db.run(
+            `INSERT INTO departments (id, tenant_id, name, code, created_at) VALUES (?, ?, ?, ?, ?)`,
             did,
             session.tenantId,
             r.department,
@@ -124,12 +129,15 @@ export async function POST(req: NextRequest) {
           dept = { id: did };
         }
 
-        let desig = db
-          .prepare(`SELECT id FROM designations WHERE tenant_id = ? AND lower(title) = lower(?)`)
-          .get(session.tenantId, r.designation) as { id: string } | undefined;
+        let desig = await db.get<{ id: string }>(
+          `SELECT id FROM designations WHERE tenant_id = ? AND lower(title) = lower(?)`,
+          session.tenantId,
+          r.designation
+        );
         if (!desig) {
           const dsid = newId("dsg");
-          db.prepare(`INSERT INTO designations (id, tenant_id, title, level, created_at) VALUES (?, ?, ?, 3, ?)`).run(
+          await db.run(
+            `INSERT INTO designations (id, tenant_id, title, level, created_at) VALUES (?, ?, ?, 3, ?)`,
             dsid,
             session.tenantId,
             r.designation,
@@ -143,17 +151,34 @@ export async function POST(req: NextRequest) {
         const usrId = newId("usr");
         const code = `EMP-${String(currentCount).padStart(3, "0")}`;
 
-        db.prepare(
+        await db.run(
           `INSERT INTO users (id, tenant_id, email, full_name, password_hash, role, is_active, created_at)
-           VALUES (?, ?, ?, ?, ?, 'EMPLOYEE', 1, ?)`
-        ).run(usrId, session.tenantId, r.workEmail, r.fullName, hashPassword("DeploriX@2026"), now);
+           VALUES (?, ?, ?, ?, ?, 'EMPLOYEE', 1, ?)`,
+          usrId,
+          session.tenantId,
+          r.workEmail,
+          r.fullName,
+          hashPassword("DeploriX@2026"),
+          now
+        );
 
-        db.prepare(
+        await db.run(
           `INSERT INTO employees (
             id, tenant_id, user_id, employee_code, full_name, work_email,
             department_id, designation_id, shift_id, joining_date, employment_type, lifecycle_status, is_active, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Full-Time', 'Active', 1, ?)`
-        ).run(empId, session.tenantId, usrId, code, r.fullName, r.workEmail, dept.id, desig.id, shift?.id ?? null, r.joiningDate, now);
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Full-Time', 'Active', 1, ?)`,
+          empId,
+          session.tenantId,
+          usrId,
+          code,
+          r.fullName,
+          r.workEmail,
+          dept.id,
+          desig.id,
+          shift?.id ?? null,
+          r.joiningDate,
+          now
+        );
 
         const monthly = Math.round(r.annualCtcInr / 12);
         const basic = Math.round(monthly * 0.5);
@@ -161,18 +186,29 @@ export async function POST(req: NextRequest) {
         const conv = 1600;
         const spec = Math.max(0, monthly - basic - hra - conv);
 
-        db.prepare(
+        await db.run(
           `INSERT INTO employee_salary_versions (
             id, tenant_id, employee_id, effective_from, annual_ctc_inr,
             monthly_basic_inr, monthly_hra_inr, monthly_special_inr, monthly_conveyance_inr,
             pf_applicable, esi_applicable, pt_applicable, reason, approved_by_user_id, is_current, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 1, 'CSV Bulk Import', ?, 1, ?)`
-        ).run(newId("sv"), session.tenantId, empId, r.joiningDate, r.annualCtcInr, basic, hra, spec, conv, session.userId, now);
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 1, 'CSV Bulk Import', ?, 1, ?)`,
+          newId("sv"),
+          session.tenantId,
+          empId,
+          r.joiningDate,
+          r.annualCtcInr,
+          basic,
+          hra,
+          spec,
+          conv,
+          session.userId,
+          now
+        );
 
         created.push(empId);
       }
 
-      writeAuditLog({
+      await writeAuditLog({
         tenantId: session.tenantId,
         actorUserId: session.userId,
         actorRole: session.role,

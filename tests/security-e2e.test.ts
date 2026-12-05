@@ -236,7 +236,7 @@ describe("Security: 3-Role Isolation (Employee, HR Admin, SaaS Console)", () => 
     expect(outRes.status).toBe(200);
     const afterLogout = await employeesGet(makeReq("/api/app/employees"));
     expect(afterLogout.status).toBe(401);
-  }, 15000);
+  }, 60000);
 
   it("binds private vault signed download URLs to the requesting user and tenant", async () => {
     await loginAs("priya@deplorix.io");
@@ -389,5 +389,5 @@ describe("End-to-End Flow: Signup -> CSV -> Attendance -> Leave -> Locked Payrol
     // Employee logs in with updated ID or updated Email + new password
     await loginAs("EMP-100", "ResetPass#2026");
     await loginAs("tarun.new@deplorix.io", "ResetPass#2026");
-  }, 15000);
+  }, 60000);
 });

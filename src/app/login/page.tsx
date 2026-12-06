@@ -32,6 +32,16 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = React.useState(false);
   const [error, setError] = React.useState("");
   const [loading, setLoading] = React.useState(false);
+  const [ephemeralWarning, setEphemeralWarning] = React.useState(false);
+
+  React.useEffect(() => {
+    fetch("/api/health", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { ephemeralVercelSqlite?: boolean }) => {
+        if (d.ephemeralVercelSqlite) setEphemeralWarning(true);
+      })
+      .catch(() => {});
+  }, []);
 
   async function doLogin(targetEmail: string, targetPassword: string) {
     setLoading(true);
@@ -77,6 +87,12 @@ export default function LoginPage() {
             <p className="text-xs text-[#6B6B7B] mt-1">
               Scrypt password verification · HttpOnly server sessions
             </p>
+
+            {ephemeralWarning && (
+              <div className="mt-4 rounded-xl bg-[#FFF3CD] text-[#7A4F01] border border-[#F5D67B] px-3.5 py-2.5 text-xs font-medium">
+                Vercel is currently missing Supabase environment variables (<code className="font-mono-num">DATABASE_URL</code>). Add your Supabase Pooler <code className="font-mono-num">DATABASE_URL</code> and keys in Vercel Settings → Environment Variables and redeploy so login sessions persist across serverless routes.
+              </div>
+            )}
 
             {error && (
               <div className="mt-4 rounded-xl bg-[#FFE0E6] text-[#B3261E] px-3.5 py-2.5 text-xs font-medium">

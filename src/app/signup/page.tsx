@@ -2,11 +2,9 @@
 
 import React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { BrandLogo } from "@/components/BrandPrimitives";
 
 export default function SignupPage() {
-  const router = useRouter();
   const [form, setForm] = React.useState({
     companyName: "",
     companySize: "1-50",
@@ -30,14 +28,21 @@ export default function SignupPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string; redirectTo?: string };
+      const rawText = await res.text();
+      let data: { ok?: boolean; error?: string; redirectTo?: string } = {};
+      try {
+        data = JSON.parse(rawText) as { ok?: boolean; error?: string; redirectTo?: string };
+      } catch {
+        setError(`Server returned unexpected response (${res.status})`);
+        setLoading(false);
+        return;
+      }
       if (!res.ok) {
         setError(data.error ?? "Signup failed");
         setLoading(false);
         return;
       }
-      router.push(data.redirectTo ?? "/app/settings?wizard=1");
-      router.refresh();
+      window.location.assign(data.redirectTo ?? "/app/settings?wizard=1");
     } catch {
       setError("Network error during signup");
       setLoading(false);

@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     );
-    attachSessionCookie(res, rawToken, expiresAt);
+    attachSessionCookie(res, rawToken, expiresAt, req);
     return res;
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Signup failed";

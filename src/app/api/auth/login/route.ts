@@ -10,7 +10,7 @@ import { writeAuditLog } from "@/lib/security/audit";
 
 const loginSchema = z.object({
   email: z.string().min(2).max(200),
-  password: z.string().min(6).max(200),
+  password: z.string().min(1).max(200),
 });
 
 export async function POST(req: NextRequest) {
@@ -46,7 +46,8 @@ export async function POST(req: NextRequest) {
       `SELECT id, tenant_id, email, full_name, password_hash, role, is_active
        FROM users
        WHERE lower(email) = ?
-          OR id = (SELECT user_id FROM employees WHERE lower(work_email) = ? AND is_active = 1 LIMIT 1)`,
+          OR id IN (SELECT user_id FROM employees WHERE lower(work_email) = ? AND is_active = 1 AND user_id IS NOT NULL)
+       LIMIT 1`,
       emailLower,
       emailLower
     );
@@ -113,6 +114,6 @@ export async function POST(req: NextRequest) {
     },
     redirectTo,
   });
-  attachSessionCookie(res, rawToken, expiresAt);
+  attachSessionCookie(res, rawToken, expiresAt, req);
   return res;
 }

@@ -160,6 +160,6 @@ export async function POST(req: NextRequest) {
   });
 
   const res = NextResponse.json({ ok: true, redirectTo: "/app/hr" });
-  attachSessionCookie(res, rawToken, expiresAt);
+  attachSessionCookie(res, rawToken, expiresAt, req);
   return res;
 }

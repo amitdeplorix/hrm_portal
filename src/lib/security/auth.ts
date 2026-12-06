@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/db/client";
 import { generateOpaqueToken, newId, sha256Hex } from "./crypto";
 import { hasPermission, type Permission, type Role } from "./rbac";
@@ -226,21 +226,36 @@ export async function requirePlatformSession(): Promise<
   return { ok: true, session };
 }
 
-export function attachSessionCookie(res: NextResponse, rawToken: string, expiresAt: string): void {
+function shouldUseSecureCookie(req?: NextRequest): boolean {
+  if (req) {
+    const proto = req.headers.get("x-forwarded-proto")?.split(",")[0].trim();
+    if (proto) return proto === "https";
+    return req.nextUrl.protocol === "https:";
+  }
+  return process.env.NODE_ENV === "production";
+}
+
+export function attachSessionCookie(
+  res: NextResponse,
+  rawToken: string,
+  expiresAt: string,
+  req?: NextRequest
+): void {
   res.cookies.set(SESSION_COOKIE_NAME, rawToken, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookie(req),
     expires: new Date(expiresAt),
   });
 }
 
-export function clearSessionCookie(res: NextResponse): void {
+export function clearSessionCookie(res: NextResponse, req?: NextRequest): void {
   res.cookies.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
+    secure: shouldUseSecureCookie(req),
     maxAge: 0,
   });
 }

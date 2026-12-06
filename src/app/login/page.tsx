@@ -2,7 +2,6 @@
 
 import React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { BrandLogo, StatusPill } from "@/components/BrandPrimitives";
 
@@ -28,7 +27,6 @@ const DEMO_ACCOUNTS = [
 ];
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
@@ -44,14 +42,22 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: targetEmail, password: targetPassword }),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string; redirectTo?: string };
+      const rawText = await res.text();
+      let data: { ok?: boolean; error?: string; redirectTo?: string } = {};
+      try {
+        data = JSON.parse(rawText) as { ok?: boolean; error?: string; redirectTo?: string };
+      } catch {
+        setError(`Server returned unexpected response (${res.status})`);
+        setLoading(false);
+        return;
+      }
       if (!res.ok) {
         setError(data.error ?? "Login failed");
         setLoading(false);
         return;
       }
-      router.push(data.redirectTo ?? "/app");
-      router.refresh();
+      // Full navigation avoids stale Next.js App Router redirect caches after cookie update
+      window.location.assign(data.redirectTo ?? "/app");
     } catch {
       setError("Network error while signing in");
       setLoading(false);

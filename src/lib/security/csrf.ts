@@ -12,7 +12,7 @@ export function assertSameOrigin(req: NextRequest): { ok: true } | { ok: false; 
     return { ok: true };
   }
 
-  const host = req.headers.get("host");
+  const host = req.headers.get("x-forwarded-host")?.split(",")[0].trim() || req.headers.get("host");
   const origin = req.headers.get("origin");
   const referer = req.headers.get("referer");
 

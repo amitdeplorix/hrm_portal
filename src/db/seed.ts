@@ -534,12 +534,13 @@ async function runEnsureSeeded(): Promise<{ seededNow: boolean }> {
     );
 
     const novRunId = "prun_nov_2026";
+    // Insert as DRAFT before inserting payroll_entries so trg_payroll_entries_lock_guard passes, then finalize to PAID
     await tx.run(
       `INSERT INTO payroll_runs (
         id, tenant_id, period_month, status, payment_status,
         total_gross_inr, total_deductions_inr, total_net_inr, employee_count,
         created_by_user_id, approved_by_user_id, locked_by_user_id, locked_at, created_at, updated_at
-      ) VALUES (?, ?, '2026-11', 'PAID', 'PAID', 0, 0, 0, 15, 'usr_emp_003', 'usr_emp_001', 'usr_emp_003', '2026-11-29T10:00:00.000Z', '2026-11-28T10:00:00.000Z', '2026-11-30T12:00:00.000Z')`,
+      ) VALUES (?, ?, '2026-11', 'DRAFT', 'PAID', 0, 0, 0, 15, 'usr_emp_003', 'usr_emp_001', 'usr_emp_003', '2026-11-29T10:00:00.000Z', '2026-11-28T10:00:00.000Z', '2026-11-30T12:00:00.000Z')`,
       novRunId,
       ten1
     );
@@ -598,7 +599,7 @@ async function runEnsureSeeded(): Promise<{ seededNow: boolean }> {
     }
 
     await tx.run(
-      `UPDATE payroll_runs SET total_gross_inr = ?, total_deductions_inr = ?, total_net_inr = ? WHERE id = ?`,
+      `UPDATE payroll_runs SET status = 'PAID', total_gross_inr = ?, total_deductions_inr = ?, total_net_inr = ? WHERE id = ?`,
       novGross,
       novDed,
       novNet,

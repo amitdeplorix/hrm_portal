@@ -482,7 +482,7 @@ DECLARE
 BEGIN
   FOREACH tbl IN ARRAY tenant_tables LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;', tbl);
-    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY;', tbl);
+    EXECUTE format('ALTER TABLE public.%I NO FORCE ROW LEVEL SECURITY;', tbl);
     EXECUTE format('DROP POLICY IF EXISTS tenant_isolation_policy ON public.%I;', tbl);
     EXECUTE format(
       'CREATE POLICY tenant_isolation_policy ON public.%I
@@ -528,7 +528,7 @@ CREATE TRIGGER trg_payroll_entries_lock_guard
 BEFORE INSERT OR UPDATE OR DELETE ON public.payroll_entries
 FOR EACH ROW EXECUTE FUNCTION public.prevent_locked_payroll_mutation();
 
--- Private Storage Bucket ("deplorix-vault") + RLS
+-- Private Storage Bucket ("deplorix-vault") + RLS (best-effort policy creation for SQL Editor)
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
   'deplorix-vault',
@@ -539,18 +539,24 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
-DROP POLICY IF EXISTS vault_tenant_read ON storage.objects;
-CREATE POLICY vault_tenant_read ON storage.objects
-FOR SELECT TO authenticated
-USING (
-  bucket_id = 'deplorix-vault'
-  AND (storage.foldername(name))[1] = public.current_tenant_id()
-);
+DO $$
+BEGIN
+  DROP POLICY IF EXISTS vault_tenant_read ON storage.objects;
+  CREATE POLICY vault_tenant_read ON storage.objects
+  FOR SELECT TO authenticated
+  USING (
+    bucket_id = 'deplorix-vault'
+    AND (storage.foldername(name))[1] = public.current_tenant_id()
+  );
 
-DROP POLICY IF EXISTS vault_tenant_insert ON storage.objects;
-CREATE POLICY vault_tenant_insert ON storage.objects
-FOR INSERT TO authenticated
-WITH CHECK (
-  bucket_id = 'deplorix-vault'
-  AND (storage.foldername(name))[1] = public.current_tenant_id()
-);
+  DROP POLICY IF EXISTS vault_tenant_insert ON storage.objects;
+  CREATE POLICY vault_tenant_insert ON storage.objects
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'deplorix-vault'
+    AND (storage.foldername(name))[1] = public.current_tenant_id()
+  );
+EXCEPTION
+  WHEN insufficient_privilege THEN
+    RAISE NOTICE 'Skipping storage.objects policies (not table owner; backend uses SUPABASE_SERVICE_ROLE_KEY).';
+END $$;

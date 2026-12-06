@@ -31,7 +31,7 @@ export function isPostgresConfigured(): boolean {
   if (process.env.DEPLORIX_DB_PATH) {
     return false;
   }
-  const url = process.env.DATABASE_URL;
+  const url = process.env.DATABASE_URL?.trim();
   return Boolean(
     url &&
       !url.includes("YOUR_DB_PASSWORD") &&
@@ -138,7 +138,7 @@ async function getSqliteRaw(): Promise<BetterSqlite3.Database> {
 }
 
 async function getPgPool(): Promise<Pool> {
-  const url = process.env.DATABASE_URL!;
+  const url = process.env.DATABASE_URL!.trim();
   if (globalForDb.__deplorixPgPool && globalForDb.__deplorixPgUrl === url) {
     if (globalForDb.__deplorixPgInitPromise) {
       await globalForDb.__deplorixPgInitPromise;
@@ -154,7 +154,7 @@ async function getPgPool(): Promise<Pool> {
     }
   }
 
-  const useSsl = url.includes("supabase.co") || url.includes("supabase.com") || url.includes("sslmode=require");
+  const useSsl = url.includes("supabase.co") || url.includes("supabase.com") || url.includes("sslmode=");
   const pool = new Pool({
     connectionString: url,
     ssl: useSsl ? { rejectUnauthorized: false } : undefined,
@@ -166,7 +166,25 @@ async function getPgPool(): Promise<Pool> {
   globalForDb.__deplorixPgPool = pool;
   globalForDb.__deplorixPgUrl = url;
   globalForDb.__deplorixPgInitPromise = (async () => {
-    await pool.query(PG_SCHEMA_SQL);
+    const check = await pool.query(`SELECT to_regclass('public.audit_logs') AS tbl`);
+    if (check.rows[0]?.tbl) {
+      return;
+    }
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(`SELECT pg_advisory_xact_lock(72940120)`);
+      const recheck = await client.query(`SELECT to_regclass('public.audit_logs') AS tbl`);
+      if (!recheck.rows[0]?.tbl) {
+        await client.query(PG_SCHEMA_SQL);
+      }
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
   })().catch((err) => {
     globalForDb.__deplorixPgInitPromise = undefined;
     throw err;

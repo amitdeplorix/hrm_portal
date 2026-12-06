@@ -1,6 +1,4 @@
 export const PG_SCHEMA_SQL = `
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-
 CREATE TABLE IF NOT EXISTS public.subscription_plans (
   id TEXT PRIMARY KEY,
   code TEXT NOT NULL UNIQUE,

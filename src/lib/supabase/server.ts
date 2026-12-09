@@ -1,11 +1,17 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+function cleanEnvValue(value: string | undefined): string {
+  return (value ?? "").replace(/\s+/g, "");
+}
+
 export function isSupabaseConfigured(): boolean {
+  const url = cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const serviceKey = cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
   return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.SUPABASE_SERVICE_ROLE_KEY &&
-      !process.env.NEXT_PUBLIC_SUPABASE_URL.includes("YOUR_PROJECT_REF") &&
-      !process.env.SUPABASE_SERVICE_ROLE_KEY.includes("YOUR_SUPABASE_SERVICE_ROLE_KEY")
+    url &&
+      serviceKey &&
+      !url.includes("YOUR_PROJECT_REF") &&
+      !serviceKey.includes("YOUR_SUPABASE_SERVICE_ROLE_KEY")
   );
 }
 
@@ -17,8 +23,8 @@ export function getSupabaseAdminClient(): SupabaseClient {
   if (typeof window !== "undefined") {
     throw new Error("Security violation: Supabase service-role client cannot run in browser code");
   }
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const serviceKey = cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
   if (!url || !serviceKey) {
     throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
   }
@@ -31,5 +37,5 @@ export function getSupabaseAdminClient(): SupabaseClient {
 }
 
 export function getSupabaseVaultBucket(): string {
-  return process.env.SUPABASE_VAULT_BUCKET || "deplorix-vault";
+  return cleanEnvValue(process.env.SUPABASE_VAULT_BUCKET) || "deplorix-vault";
 }

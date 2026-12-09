@@ -1,6 +1,6 @@
 import { getDb, isPostgresConfigured, resolveDbPath, withTransaction } from "./client";
 import { hashPassword, newId } from "@/lib/security/crypto";
-import { saveToVaultAsync } from "@/lib/security/vault";
+import { saveToPrivateVault, saveToVaultAsync } from "@/lib/security/vault";
 import { calculateIndianPayrollEntry } from "@/lib/domain/payroll";
 import { getTodayIstDate } from "@/lib/domain/attendance";
 
@@ -504,12 +504,19 @@ async function runEnsureSeeded(): Promise<{ seededNow: boolean }> {
     ] as const;
 
     for (const [docId, empId, cat, title, fname, body] of vaultPayloads) {
-      const saved = await saveToVaultAsync({
+      const vaultParams = {
         tenantId: ten1,
         mimeType: "text/plain",
         buffer: Buffer.from(body, "utf8"),
         originalName: fname,
-      });
+      };
+      let saved: { storageKey: string; sizeBytes: number; safeFileName: string };
+      try {
+        saved = await saveToVaultAsync(vaultParams);
+      } catch (err) {
+        console.warn("[seed] Supabase vault upload skipped, falling back to local vault:", err);
+        saved = saveToPrivateVault(vaultParams);
+      }
       await tx.run(
         `INSERT INTO documents (id, tenant_id, employee_id, category, title, file_name, storage_key, mime_type, size_bytes, verification_status, uploaded_by_user_id, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, 'text/plain', ?, 'PENDING', 'usr_emp_002', ?)`,

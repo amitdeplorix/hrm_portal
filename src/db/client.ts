@@ -31,7 +31,7 @@ export function isPostgresConfigured(): boolean {
   if (process.env.DEPLORIX_DB_PATH) {
     return false;
   }
-  const url = process.env.DATABASE_URL?.trim();
+  const url = process.env.DATABASE_URL?.replace(/\s+/g, "");
   return Boolean(
     url &&
       !url.includes("YOUR_DB_PASSWORD") &&
@@ -138,7 +138,7 @@ async function getSqliteRaw(): Promise<BetterSqlite3.Database> {
 }
 
 async function getPgPool(): Promise<Pool> {
-  const url = process.env.DATABASE_URL!.trim();
+  const url = process.env.DATABASE_URL!.replace(/\s+/g, "");
   if (globalForDb.__deplorixPgPool && globalForDb.__deplorixPgUrl === url) {
     if (globalForDb.__deplorixPgInitPromise) {
       await globalForDb.__deplorixPgInitPromise;

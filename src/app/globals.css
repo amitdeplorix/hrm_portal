@@ -18,6 +18,8 @@
   --color-leave-fg: #0369A1;
   --color-error-bg: #FFE0E6;
   --color-error-fg: #B3261E;
+  --font-sans: "Inter";
+  --font-mono: "JetBrains Mono";
 }
 
 body {

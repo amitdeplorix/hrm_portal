@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type BetterSqlite3 from "better-sqlite3";
-import { Pool, types as pgTypes, type PoolClient } from "pg";
+import { Pool, types as pgTypes, type PoolClient, type PoolConfig } from "pg";
 import { SCHEMA_SQL } from "./schema";
 import { PG_SCHEMA_SQL } from "./pg-schema";
 
@@ -27,17 +27,73 @@ const globalForDb = globalThis as unknown as {
   __deplorixPgInitPromise?: Promise<void>;
 };
 
+function normalizeDatabaseUrl(raw: string | undefined): string {
+  return (raw ?? "").replace(/\s+/g, "").replace(/^["']|["']$/g, "");
+}
+
 export function isPostgresConfigured(): boolean {
   if (process.env.DEPLORIX_DB_PATH) {
     return false;
   }
-  const url = process.env.DATABASE_URL?.replace(/\s+/g, "");
+  const url = normalizeDatabaseUrl(process.env.DATABASE_URL);
   return Boolean(
     url &&
       !url.includes("YOUR_DB_PASSWORD") &&
+      !url.includes("YOUR-DATABASE-PASSWORD") &&
       !url.includes("YOUR_PROJECT_REF") &&
       (url.startsWith("postgres://") || url.startsWith("postgresql://"))
   );
+}
+
+/**
+ * Builds a pg PoolConfig that tolerates unencoded special characters (e.g. @, #, /, ?)
+ * inside database passwords by falling back to structured connection fields when
+ * WHATWG URL parsing fails with ERR_INVALID_URL.
+ */
+export function buildPgPoolConfig(rawUrl: string): PoolConfig {
+  const url = normalizeDatabaseUrl(rawUrl);
+  const useSsl = url.includes("supabase.co") || url.includes("supabase.com") || url.includes("sslmode=");
+  const base: PoolConfig = {
+    ssl: useSsl ? { rejectUnauthorized: false } : undefined,
+    max: 10,
+    connectionTimeoutMillis: 10000,
+    idleTimeoutMillis: 30000,
+  };
+
+  try {
+    const parsed = new URL(url);
+    return {
+      ...base,
+      user: decodeURIComponent(parsed.username),
+      password: decodeURIComponent(parsed.password),
+      host: parsed.hostname,
+      port: parsed.port ? Number(parsed.port) : 5432,
+      database: parsed.pathname.replace(/^\//, "") || "postgres",
+    };
+  } catch {
+    const match = url.match(
+      /^postgres(?:ql)?:\/\/([^:]+):(.+)@([^:/?#]+)(?::(\d+))?(?:\/([^?#]*))?(?:\?.*)?$/
+    );
+    if (!match) {
+      return { ...base, connectionString: url };
+    }
+    const [, rawUser, rawPass, host, portStr, dbName] = match;
+    const safeDecode = (val: string) => {
+      try {
+        return decodeURIComponent(val);
+      } catch {
+        return val;
+      }
+    };
+    return {
+      ...base,
+      user: safeDecode(rawUser),
+      password: safeDecode(rawPass),
+      host,
+      port: portStr ? Number(portStr) : 5432,
+      database: dbName || "postgres",
+    };
+  }
 }
 
 export function resolveDbPath(): string {
@@ -138,7 +194,7 @@ async function getSqliteRaw(): Promise<BetterSqlite3.Database> {
 }
 
 async function getPgPool(): Promise<Pool> {
-  const url = process.env.DATABASE_URL!.replace(/\s+/g, "");
+  const url = normalizeDatabaseUrl(process.env.DATABASE_URL);
   if (globalForDb.__deplorixPgPool && globalForDb.__deplorixPgUrl === url) {
     if (globalForDb.__deplorixPgInitPromise) {
       await globalForDb.__deplorixPgInitPromise;
@@ -154,14 +210,7 @@ async function getPgPool(): Promise<Pool> {
     }
   }
 
-  const useSsl = url.includes("supabase.co") || url.includes("supabase.com") || url.includes("sslmode=");
-  const pool = new Pool({
-    connectionString: url,
-    ssl: useSsl ? { rejectUnauthorized: false } : undefined,
-    max: 10,
-    connectionTimeoutMillis: 10000,
-    idleTimeoutMillis: 30000,
-  });
+  const pool = new Pool(buildPgPoolConfig(url));
 
   globalForDb.__deplorixPgPool = pool;
   globalForDb.__deplorixPgUrl = url;

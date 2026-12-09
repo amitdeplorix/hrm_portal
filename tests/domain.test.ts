@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { buildPgPoolConfig, closeDb, getDb } from "@/db/client";
 import { ensureSeeded } from "@/db/seed";
 import { computeDailyAttendance, recordAttendancePunch } from "@/lib/domain/attendance";
 import {
@@ -263,5 +263,17 @@ describe("India Statutory Payroll Engine", () => {
       reason: "Bonus adjustment approved by HR Admin",
     });
     expect(reopened.status).toBe("REOPENED");
+  });
+
+  it("parses PostgreSQL connection strings with unencoded special password characters", () => {
+    const cfg = buildPgPoolConfig(
+      "postgresql://postgres.proj123:Pass#2026@dev/1!@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
+    );
+    expect(cfg.user).toBe("postgres.proj123");
+    expect(cfg.password).toBe("Pass#2026@dev/1!");
+    expect(cfg.host).toBe("aws-0-ap-south-1.pooler.supabase.com");
+    expect(cfg.port).toBe(5432);
+    expect(cfg.database).toBe("postgres");
+    expect(cfg.ssl).toEqual({ rejectUnauthorized: false });
   });
 });
